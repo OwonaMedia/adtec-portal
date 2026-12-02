@@ -143,3 +143,4 @@ html[lang=fr] .lang-en,html:not([lang=fr]) .lang-fr{display:none}
 .post-nav small{display:block;margin-bottom:6px;color:#9a783b;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
 @media(max-width:900px){.blog-grid{grid-template-columns:repeat(2,1fr)}.post-body figure{margin:2em 0}}
 @media(max-width:700px){.blog-grid{grid-template-columns:1fr}.post-body{font-size:17px}.post-body figure img{height:260px}.post-nav{grid-template-columns:1fr}}
+.nav a.nav-login{color:var(--ink);border:1px solid var(--gold);border-radius:4px;padding:6px 12px}
