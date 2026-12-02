@@ -53,7 +53,7 @@ Vorlagen vom Nutzer übernommen: `docs/vorlagen/02_Datenschutzerklaerung_DE.md`,
 
 **Selbst-Widerruf (Foto/Name):** Kunden widerrufen unter `/my` eigene Einwilligungen selbst (neuer Append-only-Eintrag, `evidence_ref = web-self-withdrawal`). Erteilen per Web ist bewusst **nicht** gebaut: es braucht einen anwaltlich geprüften Einwilligungstext. Foto-Upload durch Kunden ist ebenfalls nicht gebaut (Speicherort, Löschfristen, Prüfung offen).
 
-**Impressum:** `public/impressum.html` (Geschäftsführer/Verantwortlicher Etuge Lovert, Blog Salomon Owona, Gmail und Telefon von der Seite); Anschrift, Rechtsform/RCCM und Blog-Zustelladresse fehlen noch. **Monitoring:** `GET /api/health` (Bearer `CRON_SECRET`) liefert Rückstau im Versand (503 bei Wartezeit > 15 Min.) ohne Personendaten; extern alle 5 Min. abfragen und bei 503 alarmieren (Einrichtung offen).
+**Impressum:** `public/impressum.html` (Geschäftsführer/Verantwortlicher Etuge Lovert, Blog Salomon Owona, E-Mail adtec@adtec.ndasi.com und Telefon); Anschrift, Rechtsform/RCCM und Blog-Zustelladresse fehlen noch. **Monitoring:** `GET /api/health` (Bearer `CRON_SECRET`) liefert Rückstau im Versand (503 bei Wartezeit > 15 Min.) ohne Personendaten; extern alle 5 Min. abfragen und bei 503 alarmieren (Einrichtung offen).
 
 **Konto anlegen / Passwort ändern:** `DATABASE_URL=… USER_EMAIL=… USER_NAME=… [USER_ROLE=staff] node scripts/create-user.mjs` legt ein Konto an und gibt ein Einmal-Passwort aus (oder `USER_PASSWORD` setzen, min. 12 Zeichen). Angemeldete Nutzer ändern ihr Passwort unter `/account` (Link „Account“ im Kopf); danach werden alle anderen Sitzungen beendet.
 

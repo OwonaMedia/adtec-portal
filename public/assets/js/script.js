@@ -43,7 +43,7 @@
       const french = document.documentElement.lang === 'fr';
       const subject = french ? 'Demande de projet — ADTEC Construction' : 'Project enquiry — ADTEC Construction';
       const body = `${french ? 'Nom' : 'Name'}: ${data.get('name')}\n${french ? 'E-mail' : 'Email'}: ${data.get('email')}\n${french ? 'Téléphone' : 'Phone'}: ${data.get('phone') || '—'}\n\n${french ? 'Projet' : 'Project'}:\n${data.get('message')}`;
-      window.location.href = `mailto:junioretugemboe@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = `mailto:adtec@adtec.ndasi.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     });
   }
 })();
