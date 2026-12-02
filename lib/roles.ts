@@ -1,5 +1,5 @@
 export const ROLE_KEYS = [
-  "owner", "family", "architect", "engineer", "geotech", "site_manager", "contractor", "advisor", "lawyer", "staff", "marketer", "client",
+  "owner", "family", "architect", "engineer", "geotech", "site_manager", "contractor", "advisor", "lawyer", "staff", "marketer", "director", "client",
 ] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
 
@@ -29,6 +29,7 @@ export const MATRIX: Record<RoleKey, Record<ModuleKey, Level>> = {
   lawyer:       row(1, 1, 2, 0, 1, 0, 2, 0), // Anwalt: Genehmigungen und Dokumente bearbeiten
   staff:        row(1, 0, 0, 0, 0, 0, 0, 0, 2, 2), // ADTEC-Mitarbeiter: Einloesungen erfassen
   marketer:     row(1, 0, 0, 0, 0, 0, 0, 0, 1), // Marketer: nur lesen, ohne Telefonnummern
+  director:     row(1, 1, 1, 1, 1, 1, 1, 1, 1, 1), // Geschaeftsfuehrung ADTEC: sieht alles, aendert nichts (schuetzt Marketer-Abrechnung)
   client:       row(1, 0, 0, 0, 0, 0, 0, 0, 0, 1), // ADTEC-Kunde: nur die eigenen Daten unter /my
 };
 

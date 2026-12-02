@@ -32,16 +32,17 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<{
   const sp = await searchParams;
   const sql = db();
   const edit = levelFor(user.role, "my") >= 2;
-  const clients = edit ? await sql`select id, name, customer_no from users where role = 'client' and active order by name` : [];
+  const pick = user.role !== "client";
+  const clients = pick ? await sql`select id, name, customer_no from users where role = 'client' and active order by name` : [];
   // Kunden sehen ausschliesslich ihr eigenes Konto, unabhaengig vom Parameter.
-  const uid = edit ? (clients.find((c) => c.id === sp.u)?.id as string | undefined) : user.id;
+  const uid = pick ? (clients.find((c) => c.id === sp.u)?.id as string | undefined) : user.id;
   const msg = sp.m ? T.msg[sp.m] : undefined;
 
   const hdr = (
     <>
       <h1>{T.h}</h1>
       {msg && <p className="muted" role="status">{msg}</p>}
-      {edit && (
+      {pick && (
         <form method="get" className="card">
           <p className="muted small">{T.staffHint}</p>
           <label>{T.pick}<select name="u" defaultValue={uid ?? ""}>{clients.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.customer_no})</option>)}</select></label>
@@ -160,7 +161,7 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<{
       <h2>{T.mc}</h2>
       {mc.length === 0 ? <p className="muted">{T.none}</p> : mc.map((m) => (
         <div className="card" key={m.purpose + m.scope}>{m.purpose === "photo" ? T.photo : T.nameC} · {m.scope}{m.channels ? ` · ${m.channels}` : ""}{m.valid_until ? ` · ${T.until} ${day(m.valid_until)}` : ""} · <strong>{m.action === "given" ? T.given : T.withdrawn}</strong>
-          {!edit && m.action === "given" && <form action={withdrawOwnMedia} style={{ display: "inline" }}><input type="hidden" name="purpose" value={m.purpose} /><input type="hidden" name="scope" value={m.scope} /> <button>{T.withdraw}</button></form>}</div>
+          {user.role === "client" && m.action === "given" && <form action={withdrawOwnMedia} style={{ display: "inline" }}><input type="hidden" name="purpose" value={m.purpose} /><input type="hidden" name="scope" value={m.scope} /> <button>{T.withdraw}</button></form>}</div>
       ))}
       {edit && (
         <form action={saveMediaConsent} className="card"><input type="hidden" name="u" value={uid} />

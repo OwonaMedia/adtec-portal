@@ -55,3 +55,8 @@ test("Übersetzungen: Französisch und Englisch haben denselben Schlüsselsatz",
   }
   for (const m of MODULE_KEYS) assert.ok(en(`nav_${m}`) && fr(`nav_${m}`));
 });
+
+test("Geschaeftsfuehrung sieht alles und aendert nichts", () => {
+  for (const m of MODULE_KEYS) assert.equal(levelFor("director", m), 1, m);
+  assert.ok(INVITABLE.includes("director"));
+});
