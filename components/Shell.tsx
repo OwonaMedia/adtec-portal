@@ -40,7 +40,7 @@ const MENU_CSS = `
 
 export default function Shell({
   user, active, children,
-}: { user: User; active: ModuleKey | "messages" | "guide" | "chat"; children: React.ReactNode }) {
+}: { user: User; active: ModuleKey | "messages" | "guide" | "chat" | "account"; children: React.ReactNode }) {
   const t = translator(user.lang);
   return (
     <>
@@ -49,7 +49,7 @@ export default function Shell({
         <div className="row">
           <strong>{t("appName")}</strong>
           <div className="row">
-            <LangSwitch lang={user.lang} back={active === "messages" ? "/messages" : active === "guide" ? "/guide" : active === "chat" ? "/chat" : HREF[active]} />
+            <LangSwitch lang={user.lang} back={active === "messages" ? "/messages" : active === "guide" ? "/guide" : active === "chat" ? "/chat" : active === "account" ? "/account" : HREF[active]} />
             <form action={logout}><button className="secondary">{t("signOut")}</button></form>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function Shell({
             <Link href="/chat" aria-current={active === "chat" ? "page" : undefined} className={active === "chat" ? "on" : ""}>Chat</Link>
           </nav>
         </details>
-        <div className="muted small">{user.name} · {t(`role_${user.role}` as Key)}<Tip k={active} lang={user.lang} /></div>
+        <div className="muted small">{user.name} · {t(`role_${user.role}` as Key)} · <Link href="/account">{user.lang === "fr" ? "Mon compte" : "Account"}</Link><Tip k={active} lang={user.lang} /></div>
       </header>
       {children}
       <nav className="tabbar" aria-label="Quick">
