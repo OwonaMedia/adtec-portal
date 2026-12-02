@@ -1,0 +1,1 @@
+-- Bewusst leer: Recherche-Startdaten des Limbe-Projekts gehoeren nicht in ADTEC.

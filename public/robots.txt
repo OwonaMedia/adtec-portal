@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /dashboard
+Disallow: /tasks
+Disallow: /permits
+Disallow: /budget
+Disallow: /risks
+Disallow: /diary
+Disallow: /documents
+Disallow: /messages
+Disallow: /team
+Disallow: /invite/
+Disallow: /reset/
+Disallow: /files/
+Sitemap: https://adtec.ndasi.com/sitemap.xml
