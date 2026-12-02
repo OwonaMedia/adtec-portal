@@ -144,3 +144,7 @@ html[lang=fr] .lang-en,html:not([lang=fr]) .lang-fr{display:none}
 @media(max-width:900px){.blog-grid{grid-template-columns:repeat(2,1fr)}.post-body figure{margin:2em 0}}
 @media(max-width:700px){.blog-grid{grid-template-columns:1fr}.post-body{font-size:17px}.post-body figure img{height:260px}.post-nav{grid-template-columns:1fr}}
 .nav a.nav-login{color:var(--ink);border:1px solid var(--gold);border-radius:4px;padding:6px 12px}
+.faq-item{background:#fff;border:1px solid #dfe5df;border-radius:6px;margin-bottom:12px;padding:16px 20px}
+.faq-item summary{cursor:pointer;color:var(--ink)}
+.faq-item div{margin-top:12px}
+.faq-item ul{margin:8px 0 12px 20px}

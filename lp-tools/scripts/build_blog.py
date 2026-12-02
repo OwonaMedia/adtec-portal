@@ -259,7 +259,7 @@ def render_post(post, header, footer, newer, older):
 
 
 def render_sitemap(posts):
-    urls = [f"{SITE_URL}/{p}" for p in ("", "services.html", "portfolio.html", "about.html", "contact.html", "blog.html")]
+    urls = [f"{SITE_URL}/{p}" for p in ("", "services.html", "portfolio.html", "about.html", "contact.html", "blog.html", "faq.html")]
     entries = [f"<url><loc>{u}</loc></url>" for u in urls]
     entries += [f"<url><loc>{SITE_URL}/blog/{p['slug']}.html</loc><lastmod>{p['date'][:10]}</lastmod></url>" for p in posts]
     (SITE / "sitemap.xml").write_text(
