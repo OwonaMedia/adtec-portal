@@ -1,16 +1,17 @@
 import postgres from "postgres";
 import { nextAuthor } from "./authors";
 import { applyAuthorNotice, hostsFromSite, gateArticle, gateCaption, noticeForAuthor } from "./caption-gate";
-import { completeJson, draftFromModel, generateImage, generationPrompt, imagesConfigured, llmConfigured } from "./content-gen";
+import { completeDraft, generateImage, generationPrompt, imagesConfigured, llmConfigured } from "./content-gen";
 import { renderMarkdown, slugify } from "./markdown";
 import { loadSocialConfig, type SocialConfig } from "./social-config";
 import { publishPost } from "./social-adapters";
 import { isSocialLang, PLATFORMS, type SocialLang } from "./social-env";
 import { attachReels } from "./reels-service";
 import { refreshSiteTopics } from "./topic-refresh";
+import { TOPIC_ATTEMPT_LIMIT } from "./topic-source";
+import { logJobError, redactSecrets } from "./job-log";
 import { upcomingSlots } from "./slots";
 import { db } from "./db";
-import { logJobError } from "./job-log";
 import { loadTenant, tenantIdFrom } from "./tenant";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -65,16 +66,23 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
   await syncAccounts(sql, cfg);
   const topics = await sql`select id, title, brief, category_slug from content_topics
     where status = 'open'
-    order by case when source = 'manual' then 0 else 1 end, created_at asc
+       or (status = 'error' and attempts < ${TOPIC_ATTEMPT_LIMIT} and note in ('format', 'generation failed'))
+    order by case
+      when status = 'open' and source = 'manual' then 0
+      when status = 'open' then 1
+      else 2
+    end, created_at asc
     limit 1`;
   if (!topics.length) return { ok: true, generated: 0, llm: "ready" };
   const topic = topics[0];
   const categoryHint = cfg.categories.some((category) => category.slug === topic.category_slug) ? String(topic.category_slug) : "";
   try {
-    const model = await completeJson(generationPrompt(String(topic.title), String(topic.brief ?? ""), cfg, brand.siteUrl), env);
-    const draft = draftFromModel(model, cfg);
+    const prompt = generationPrompt(String(topic.title), String(topic.brief ?? ""), cfg, brand.siteUrl);
+    const result = await completeDraft(prompt, cfg, env);
+    const draft = result.draft;
     if (!draft) {
-      await sql`update content_topics set status = 'error', note = 'generation failed' where id = ${topic.id}`;
+      console.error(redactSecrets(`blog draft invalid: ${result.reason ?? "format"}`));
+      await sql`update content_topics set status = 'error', note = 'format', attempts = attempts + 1 where id = ${topic.id}`;
       return { ok: true, generated: 0, llm: "invalid" };
     }
     if (categoryHint) draft.categorySlug = categoryHint;
@@ -154,9 +162,11 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       await tx`update content_topics set status = 'generated', note = null where id = ${topic.id}`;
     });
     return { ok: true, generated: 1, llm: "ready", images: image ? "stored" : imagesConfigured(env) ? "failed" : "not_configured" };
-  } catch {
+  } catch (error) {
+    logJobError("blog job failed", error);
     try {
-      await sql`update content_topics set status = 'error', note = 'generation failed' where id = ${topic.id} and status = 'open'`;
+      await sql`update content_topics set status = 'error', note = 'generation failed', attempts = attempts + 1
+        where id = ${topic.id} and status in ('open', 'error')`;
     } catch {
       // Der Job meldet den Fehlschlag ohne den Rohtext.
     }

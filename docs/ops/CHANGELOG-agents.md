@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-03 – SEO-Länge im Blog-Job
+
+- Was: Der Blog-Job hat den ersten Entwurf verworfen, weil `seoDescription` 163 Zeichen hatte (Grenze 160), und das Thema auf `error` gesetzt. Der Prompt nennt die Feldgrenzen für Englisch und Französisch. SEO- und Kurzfelder werden an der Wortgrenze gekürzt. Ein weiterhin ungültiger Entwurf wird einmal neu erzeugt. `content_topics.attempts` zählt Fehlversuche. Offene Themen kommen zuerst, danach Fehler mit `format` oder `generation failed`, solange `attempts` unter 3 liegt. So laufen die zwei bereits fehlgeschlagenen Themen wieder, ohne einen Datenbankeingriff.
+- Warum: Die Ablehnung war eine Länge, kein Qualitätsfehler. Das Thema blieb liegen, weil der Job nur `open` genommen hat.
+- Wo: `lib/content-gen.ts`, `lib/social-service.ts`, `lib/topic-source.ts`, `migrations/0024_topic_attempts.sql`, `docs/SOCIAL.md`.
+- Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst. Die Migration fügt nur eine Spalte mit Standard 0 an.
+- Freigabe: Keine.
+- Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/12
+
 ## 2026-12-03 – Blog-Job 500 auf Vercel
 
 - Was: `POST /api/jobs/blog` antwortete in Produktion mit HTTP 500 `{ok:false}` nach etwa 80 ms, ohne Datenbank und ohne Modell. Die Funktion las `tenants/<id>/social.json` über `process.cwd()`, und diese Datei fehlte im Serverless-Trace. Konfiguration hängt jetzt am Build-Import aus `generated/`. HTML-Seiten und JSON des gebauten Mandanten stehen in `outputFileTracingIncludes`. Job-Routen loggen Name, Meldung und die ersten Stack-Zeilen ohne Zugangsdaten und antworten mit `{ok:false, error}` (`config`, `database` oder `failed`). Der Themen-Extractor wirft bei fehlenden Seiten nicht. `sslmode=require` auf Port 54323 setzt TLS, ohne beim Lesen der URL zu werfen.
