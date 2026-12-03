@@ -20,6 +20,28 @@ export type GeneratedDraft = {
 
 const TOKEN_RE = /^[A-Za-z0-9._\-]{8,300}$/;
 
+export const DRAFT_LIMITS = {
+  categorySlug: 40,
+  title: 180,
+  excerpt: 400,
+  bodyMin: 80,
+  bodyMd: 12000,
+  seoTitle: 70,
+  seoDescription: 160,
+  caption: 6000,
+  imagePrompt: 400,
+} as const;
+
+// Schneidet an der letzten Wortgrenze. Kein Auslassungszeichen, damit der Satz nicht abbricht.
+export function trimAtWord(value: string, max: number): string {
+  const trimmed = value.trim().replace(/\s+/g, " ");
+  if (trimmed.length <= max) return trimmed;
+  const head = trimmed.slice(0, max);
+  const space = head.lastIndexOf(" ");
+  if (space < 1) return "";
+  return head.slice(0, space).trimEnd();
+}
+
 export function llmConfigured(env: NodeJS.ProcessEnv): boolean {
   return TOKEN_RE.test((env.DEEPSEEK_API_KEY ?? "").trim());
 }
@@ -46,46 +68,74 @@ export function parseModelJson(text: string): unknown | null {
   }
 }
 
-function str(value: unknown, max: number): string | null {
+function hard(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > max) return null;
   return trimmed;
 }
 
-export function draftFromModel(value: unknown, cfg: SocialConfig): GeneratedDraft | null {
-  if (!value || typeof value !== "object") return null;
+function soft(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const cut = trimAtWord(value, max);
+  return cut || null;
+}
+
+type ParsedDraft = { ok: true; draft: GeneratedDraft } | { ok: false; reason: string };
+
+function parseDraft(value: unknown, cfg: SocialConfig): ParsedDraft {
+  if (!value || typeof value !== "object") return { ok: false, reason: "empty" };
   const raw = value as Record<string, unknown>;
-  const categorySlug = str(raw.categorySlug, 40);
-  if (!categorySlug || !cfg.categories.some((category) => category.slug === categorySlug)) return null;
+  const categorySlug = hard(raw.categorySlug, DRAFT_LIMITS.categorySlug);
+  if (!categorySlug || !cfg.categories.some((category) => category.slug === categorySlug)) {
+    return { ok: false, reason: "category" };
+  }
   const blogRaw = raw.blog;
   const captionsRaw = raw.captions;
-  if (!blogRaw || typeof blogRaw !== "object" || !captionsRaw || typeof captionsRaw !== "object") return null;
+  if (!blogRaw || typeof blogRaw !== "object" || !captionsRaw || typeof captionsRaw !== "object") {
+    return { ok: false, reason: "shape" };
+  }
   const blog = {} as GeneratedDraft["blog"];
   for (const lang of cfg.languages) {
     const row = (blogRaw as Record<string, unknown>)[lang];
-    if (!row || typeof row !== "object") return null;
+    if (!row || typeof row !== "object") return { ok: false, reason: `${lang}.blog` };
     const item = row as Record<string, unknown>;
-    const title = str(item.title, 180);
-    const excerpt = str(item.excerpt, 400);
-    const bodyMd = str(item.bodyMd, 12000);
-    const seoTitle = str(item.seoTitle, 70);
-    const seoDescription = str(item.seoDescription, 160);
-    if (!title || !excerpt || !bodyMd || bodyMd.length < 80 || !seoTitle || !seoDescription) return null;
+    const title = soft(item.title, DRAFT_LIMITS.title);
+    const excerpt = soft(item.excerpt, DRAFT_LIMITS.excerpt);
+    const bodyMd = hard(item.bodyMd, DRAFT_LIMITS.bodyMd);
+    const seoTitle = soft(item.seoTitle, DRAFT_LIMITS.seoTitle);
+    const seoDescription = soft(item.seoDescription, DRAFT_LIMITS.seoDescription);
+    if (!title) return { ok: false, reason: `${lang}.title` };
+    if (!excerpt) return { ok: false, reason: `${lang}.excerpt` };
+    if (!bodyMd || bodyMd.length < DRAFT_LIMITS.bodyMin) return { ok: false, reason: `${lang}.body` };
+    if (!seoTitle) return { ok: false, reason: `${lang}.seoTitle` };
+    if (!seoDescription) return { ok: false, reason: `${lang}.seoDescription` };
     blog[lang] = { title, excerpt, bodyMd, seoTitle, seoDescription };
   }
   const captions = {} as GeneratedDraft["captions"];
   for (const platform of PLATFORMS) {
     const row = (captionsRaw as Record<string, unknown>)[platform];
-    if (!row || typeof row !== "object") return null;
+    if (!row || typeof row !== "object") return { ok: false, reason: `caption.${platform}` };
     const item = row as Record<string, unknown>;
-    const en = str(item.en, 6000);
-    const fr = str(item.fr, 6000);
-    if (!en || !fr) return null;
+    const en = soft(item.en, DRAFT_LIMITS.caption);
+    const fr = soft(item.fr, DRAFT_LIMITS.caption);
+    if (!en) return { ok: false, reason: `caption.${platform}.en` };
+    if (!fr) return { ok: false, reason: `caption.${platform}.fr` };
     captions[platform] = { en, fr };
   }
-  const imagePrompt = str(raw.imagePrompt, 400) ?? "Realistic photo of a house under construction in daylight, no text, no logos, no people";
-  return { categorySlug, blog, captions, imagePrompt };
+  const imagePrompt = soft(raw.imagePrompt, DRAFT_LIMITS.imagePrompt)
+    ?? "Realistic photo of a house under construction in daylight, no text, no logos, no people";
+  return { ok: true, draft: { categorySlug, blog, captions, imagePrompt } };
+}
+
+export function draftFromModel(value: unknown, cfg: SocialConfig): GeneratedDraft | null {
+  const parsed = parseDraft(value, cfg);
+  return parsed.ok ? parsed.draft : null;
+}
+
+export function draftFailure(value: unknown, cfg: SocialConfig): string | null {
+  const parsed = parseDraft(value, cfg);
+  return parsed.ok ? null : parsed.reason;
 }
 
 export function generationPrompt(topic: string, brief: string, cfg: SocialConfig, siteUrl: string): string {
@@ -118,9 +168,31 @@ export function generationPrompt(topic: string, brief: string, cfg: SocialConfig
     `French notice template, appended later: ${cfg.aiNotice.fr}`,
     `Caption limits: ${limits}. Each platform caption must be worded differently.`,
     `For pinterest, put the pin title on the first line and the description below it.`,
+    `English blog.en limits: title <= ${DRAFT_LIMITS.title}, excerpt <= ${DRAFT_LIMITS.excerpt}, bodyMd >= ${DRAFT_LIMITS.bodyMin} and <= ${DRAFT_LIMITS.bodyMd}, seoTitle <= ${DRAFT_LIMITS.seoTitle}, seoDescription <= ${DRAFT_LIMITS.seoDescription} characters.`,
+    `French blog.fr limits: title <= ${DRAFT_LIMITS.title}, excerpt <= ${DRAFT_LIMITS.excerpt}, bodyMd >= ${DRAFT_LIMITS.bodyMin} and <= ${DRAFT_LIMITS.bodyMd}, seoTitle <= ${DRAFT_LIMITS.seoTitle}, seoDescription <= ${DRAFT_LIMITS.seoDescription} characters.`,
+    `Each caption in en and in fr is <= ${DRAFT_LIMITS.caption} characters and within its platform limit. imagePrompt <= ${DRAFT_LIMITS.imagePrompt}. categorySlug <= ${DRAFT_LIMITS.categorySlug}.`,
     `Shape: ${shape}`,
     "Blog body is markdown, at least two short paragraphs, practical, no invented laws.",
   ].filter(Boolean).join("\n");
+}
+
+export async function completeDraft(
+  prompt: string,
+  cfg: SocialConfig,
+  env: NodeJS.ProcessEnv,
+  fetchImpl: FetchLike = fetch,
+): Promise<{ draft: GeneratedDraft | null; reason: string | null; calls: number }> {
+  let reason: string | null = "empty";
+  for (let call = 0; call < 2; call += 1) {
+    const asked = call === 0
+      ? prompt
+      : `${prompt}\nThe previous JSON was invalid (${reason}). Obey the field limits and return one JSON object.`;
+    const model = await completeJson(asked, env, fetchImpl);
+    const draft = draftFromModel(model, cfg);
+    if (draft) return { draft, reason: null, calls: call + 1 };
+    reason = draftFailure(model, cfg) ?? "empty";
+  }
+  return { draft: null, reason, calls: 2 };
 }
 
 export async function completeJson(prompt: string, env: NodeJS.ProcessEnv, fetchImpl: FetchLike = fetch): Promise<unknown | null> {

@@ -210,6 +210,31 @@ export function buildTopicPrompt(sections: readonly SourceSection[], categories:
   ].join("\n");
 }
 
+export const TOPIC_ATTEMPT_LIMIT = 3;
+export const RETRYABLE_TOPIC_NOTES = ["format", "generation failed"] as const;
+
+export type TopicCandidate = {
+  status: string;
+  source: string;
+  createdAt: number;
+  attempts: number;
+  note: string | null;
+};
+
+function topicRank(row: TopicCandidate): number | null {
+  if (row.status === "open") return row.source === "manual" ? 0 : 1;
+  const retryable = row.status === "error"
+    && row.attempts < TOPIC_ATTEMPT_LIMIT
+    && RETRYABLE_TOPIC_NOTES.includes(row.note as (typeof RETRYABLE_TOPIC_NOTES)[number]);
+  return retryable ? 2 : null;
+}
+
+export function pickTopic<T extends TopicCandidate>(rows: readonly T[]): T | null {
+  const eligible = rows.filter((row) => topicRank(row) !== null);
+  eligible.sort((a, b) => (topicRank(a) ?? 9) - (topicRank(b) ?? 9) || a.createdAt - b.createdAt);
+  return eligible[0] ?? null;
+}
+
 export function preferManual<T extends { source: string; createdAt: number }>(rows: readonly T[]): T | null {
   const ordered = [...rows].sort((a, b) => {
     const manual = Number(a.source !== "manual") - Number(b.source !== "manual");
