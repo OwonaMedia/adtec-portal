@@ -8,6 +8,7 @@
 - Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst. Die Migration fügt nur eine Spalte mit Standard 0 an.
 - Freigabe: Keine.
 - Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/12
 
 ## 2026-12-03 – Blog-Job 500 auf Vercel
 
