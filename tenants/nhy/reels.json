@@ -1,0 +1,47 @@
+{
+  "enabled": true,
+  "platforms": {
+    "facebook": true,
+    "instagram": true,
+    "youtube": true,
+    "tiktok": true,
+    "linkedin": false,
+    "pinterest": false
+  },
+  "timezone": "Europe/Berlin",
+  "postingSlots": ["07:15", "19:00"],
+  "length": { "minSeconds": 30, "maxSeconds": 45 },
+  "sceneCount": 5,
+  "maxAiStills": 1,
+  "cooldownHours": 11,
+  "wordmark": "NHY",
+  "brandClose": {
+    "en": "More on the NHY journal.",
+    "fr": "La suite sur le journal NHY."
+  },
+  "cta": { "en": "Read the article", "fr": "Lire l'article" },
+  "linkPhrase": { "en": "Link in bio", "fr": "Lien en bio" },
+  "shortsTag": "#shorts",
+  "hashtags": ["#Construction", "#HomeBuilding", "#Renovation", "#Toiture"],
+  "stockQueries": [
+    "house construction site daylight",
+    "timber roof frame",
+    "concrete foundation",
+    "masonry block wall",
+    "home renovation interior"
+  ],
+  "overlays": {
+    "en": ["Start with the plan", "Check the structure", "Keep the roof tight", "Watch the site", "Read the full note"],
+    "fr": ["Commencer par le plan", "Vérifier la structure", "Garder la toiture étanche", "Suivre le chantier", "Lire la note complète"]
+  },
+  "aiNotice": {
+    "en": {
+      "clone": "Voice clone of Salomon Owona. AI images.",
+      "generic": "AI-generated voice. AI images."
+    },
+    "fr": {
+      "generic": "Voix générée par une IA. Images générées par une IA."
+    }
+  },
+  "aiNoticeReview": "TODO_OWNER_REVIEW"
+}

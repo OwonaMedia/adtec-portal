@@ -38,6 +38,7 @@ button.danger { background: transparent; color: var(--err); border-color: var(--
 .blog-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .prose h2, .prose h3 { font-size: 1.2rem; }
 .cover { width: 100%; max-height: 420px; object-fit: cover; border-radius: 10px; }
+.reel-preview { width: 180px; max-height: 320px; background: #000; border-radius: 8px; }
 .sev-high::before { color: var(--err); }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }

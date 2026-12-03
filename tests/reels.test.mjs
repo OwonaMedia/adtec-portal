@@ -1,0 +1,250 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { voiceMode } from "../lib/reels-voice.ts";
+import { selectClaim, REEL_LEASE_MS, REEL_COOLDOWN_MS } from "../lib/reels-claim.ts";
+import { gateReelCaption, buildReelCaptions } from "../lib/reels-gate.ts";
+import { composeReel } from "../lib/reels-plan.ts";
+import { loadReelsConfig } from "../lib/reels-config.ts";
+import { reelsEnabled, reelsMode, reelsTestMode } from "../lib/reels-env.ts";
+import { applyReelResult } from "../lib/reels-result.ts";
+
+const root = new URL("..", import.meta.url).pathname;
+const HOUR = 60 * 60 * 1000;
+
+const notice = {
+  en: {
+    clone: "Voice clone of Salomon Owona. AI images.",
+    generic: "AI-generated voice. AI images.",
+  },
+  fr: {
+    generic: "Voix générée par une IA. Images générées par une IA.",
+  },
+};
+
+test("Stimme: Klon nur für Salomon Owona auf Englisch", () => {
+  assert.equal(voiceMode("Salomon Owona", "en"), "clone_salomon");
+  assert.equal(voiceMode("  Salomon Owona  ", "en"), "clone_salomon");
+  assert.equal(voiceMode("Salomon Owona", "fr"), "generic_tts");
+  assert.equal(voiceMode("Salomon Owona", "EN"), "generic_tts");
+  assert.equal(voiceMode("Salomon Owona Jr", "en"), "generic_tts");
+  for (const name of ["Etuge Lovert", "Ronald Akwo Ghong", "Managing director"]) {
+    assert.equal(voiceMode(name, "en"), "generic_tts", name);
+    assert.equal(voiceMode(name, "fr"), "generic_tts", name);
+  }
+  assert.equal(voiceMode("", "en"), "generic_tts");
+});
+
+test("Ausleihe ist idempotent und respektiert Lease und Abstand", () => {
+  const now = Date.parse("2026-06-15T10:00:00Z");
+  const due = now - HOUR;
+  const planned = (id, scheduledAt = due) => ({
+    id, status: "planned", scheduledAt, leaseUntil: null, claimedAt: null, publishedAt: null,
+  });
+  assert.equal(selectClaim([planned("a"), planned("b", due + 1000)], now, REEL_COOLDOWN_MS), "a");
+
+  const held = {
+    id: "a", status: "claimed", scheduledAt: due, leaseUntil: now + REEL_LEASE_MS, claimedAt: now - 1000, publishedAt: null,
+  };
+  assert.equal(selectClaim([held, planned("b")], now, REEL_COOLDOWN_MS), "a");
+
+  const expired = { ...held, leaseUntil: now - 1 };
+  assert.equal(selectClaim([expired, planned("b")], now, REEL_COOLDOWN_MS), "a");
+
+  const recent = {
+    id: "done", status: "published", scheduledAt: due - 2 * HOUR, leaseUntil: null,
+    claimedAt: now - 2 * HOUR, publishedAt: now - 2 * HOUR,
+  };
+  assert.equal(selectClaim([recent, planned("b")], now, REEL_COOLDOWN_MS), null);
+  assert.equal(selectClaim([recent, expired], now, REEL_COOLDOWN_MS), "a");
+
+  const later = { ...planned("later"), scheduledAt: now + HOUR };
+  assert.equal(selectClaim([later], now, REEL_COOLDOWN_MS), null);
+  assert.equal(REEL_COOLDOWN_MS, 11 * HOUR);
+});
+
+test("Reel-Tor: Link in bio, kurzer Artikel-Link, fünf Hashtags, Hinweis, Shorts", () => {
+  const articleUrl = "https://example.test/blog/roof?lang=en";
+  const built = buildReelCaptions({
+    lang: "en",
+    voiceMode: "generic_tts",
+    title: "Keep the roof ready for heavy rain",
+    articleUrl,
+    notices: notice.en,
+    linkPhrase: "Link in bio",
+    hashtags: ["#Construction", "#HomeBuilding", "#Renovation", "#Toiture"],
+    shortsTag: "#shorts",
+    platforms: ["facebook", "instagram", "youtube", "tiktok"],
+  });
+  const common = {
+    lang: "en",
+    aiNotice: notice.en.generic,
+    bannedWords: ["casino"],
+    ownHosts: ["example.test"],
+    articleUrl,
+    linkPhrase: "Link in bio",
+    recentCaptions: [],
+  };
+  for (const platform of ["facebook", "instagram", "youtube", "tiktok"]) {
+    const result = gateReelCaption({ ...common, platform, caption: built[platform] });
+    assert.equal(result.ok, true, `${platform} ${JSON.stringify(result)}`);
+  }
+  assert.equal(built.instagram.includes(articleUrl), false);
+  assert.equal(built.tiktok.includes("https://"), false);
+  assert.match(built.instagram, /Link in bio/);
+  assert.match(built.facebook, new RegExp(articleUrl.replace(/[?]/g, "\\?")));
+  assert.match(built.youtube, /#shorts/);
+  assert.equal((built.youtube.match(/#[\p{L}\p{N}_]+/gu) ?? []).length <= 5, true);
+
+  const tooMany = `${built.facebook} #Extra #More`;
+  assert.equal(gateReelCaption({ ...common, platform: "facebook", caption: tooMany }).ok, false);
+  assert.ok(gateReelCaption({ ...common, platform: "instagram", caption: built.facebook }).reasons.includes("link-blocked"));
+  assert.ok(gateReelCaption({
+    ...common, platform: "instagram", caption: built.instagram.replace("Link in bio", "see profile"),
+  }).reasons.includes("link-in-bio"));
+  assert.ok(gateReelCaption({
+    ...common, platform: "youtube", caption: built.youtube.replace("#shorts", "#video"),
+  }).reasons.includes("shorts"));
+  assert.ok(gateReelCaption({ ...common, platform: "pinterest", caption: built.facebook }).reasons.includes("platform"));
+  assert.ok(gateReelCaption({
+    ...common, platform: "facebook", caption: `${built.facebook} casino bonus`,
+  }).reasons.includes("banned"));
+});
+
+test("Planer setzt die Stimme und lehnt einen Klon auf Französisch ab", () => {
+  const base = {
+    title: "A dry footing before the rains",
+    slug: "dry-footing",
+    siteUrl: "https://example.test",
+    authorUrl: "https://ndasi.com",
+    authorRole: null,
+    brandClose: "More on the journal.",
+    linkPhrase: "Link in bio",
+    hashtags: ["#Construction", "#HomeBuilding", "#Renovation", "#Toiture"],
+    shortsTag: "#shorts",
+    platforms: ["facebook", "instagram", "youtube", "tiktok"],
+    bannedWords: [],
+    overlays: ["One step", "The frame", "The roof", "The site", "The note"],
+    stockQueries: ["house construction", "roof timber", "concrete foundation", "masonry wall"],
+    sceneCount: 5,
+    maxAiStills: 1,
+    durationMin: 30,
+    durationMax: 45,
+    cta: "Read the article",
+  };
+  const english = composeReel({
+    ...base,
+    lang: "en",
+    authorName: "Salomon Owona",
+    notices: notice.en,
+  });
+  assert.equal(english.voiceMode, "clone_salomon");
+  assert.equal(english.script.length <= 160, true);
+  assert.match(english.script, /More on the journal/);
+  assert.equal(english.scenes.scenes.filter((scene) => scene.visual.kind === "ai_still").length, 1);
+  assert.equal(english.scenes.scenes.length, 5);
+  assert.equal(english.status, "planned");
+  assert.match(english.captions.facebook, /Voice clone of Salomon Owona/);
+
+  const french = composeReel({
+    ...base,
+    lang: "fr",
+    authorName: "Salomon Owona",
+    authorRole: null,
+    notices: notice.fr,
+    linkPhrase: "Lien en bio",
+    brandClose: "La suite sur le journal.",
+    overlays: ["Une étape", "La structure", "La toiture", "Le chantier", "La note"],
+    cta: "Lire l'article",
+  });
+  assert.equal(french.voiceMode, "generic_tts");
+  assert.equal(JSON.stringify(french).includes("clone_salomon"), false);
+  assert.match(french.captions.instagram, /Voix générée par une IA/);
+  assert.match(french.captions.instagram, /Lien en bio/);
+
+  const director = composeReel({
+    ...base,
+    lang: "en",
+    authorName: "Etuge Lovert",
+    authorRole: "Managing director / Gérant",
+    notices: notice.en,
+  });
+  assert.equal(director.voiceMode, "generic_tts");
+  assert.match(director.captions.youtube, /AI-generated voice/);
+  assert.equal(director.captions.youtube.includes("Voice clone"), false);
+});
+
+test("Ergebnis im Testmodus veröffentlicht nichts", () => {
+  const claimed = { status: "claimed" };
+  const live = applyReelResult(claimed, {
+    videoUrl: "https://example.test/reel.mp4",
+    coverUrl: "https://example.test/reel.jpg",
+    durationSeconds: 36,
+    status: "published",
+    externalIds: { youtube: "abc123" },
+    error: "",
+  }, "live");
+  assert.equal(live.ok, true);
+  assert.equal(live.status, "published");
+  assert.equal(live.externalIds.youtube, "abc123");
+
+  const testMode = applyReelResult(claimed, {
+    videoUrl: "https://example.test/reel.mp4",
+    coverUrl: null,
+    durationSeconds: 36,
+    status: "published",
+    externalIds: { tiktok: "should-drop" },
+    error: "bearer secret-token",
+  }, "test");
+  assert.equal(testMode.ok, true);
+  assert.equal(testMode.status, "rendered");
+  assert.deepEqual(testMode.externalIds, {});
+  assert.equal(JSON.stringify(testMode).includes("secret-token"), false);
+
+  const bad = applyReelResult(claimed, {
+    videoUrl: "http://example.test/reel.mp4",
+    coverUrl: null,
+    durationSeconds: 36,
+    status: "rendered",
+    externalIds: {},
+    error: "",
+  }, "live");
+  assert.equal(bad.ok, false);
+});
+
+test("Schalter: aus, Testmodus an, Mandantendatei", () => {
+  assert.equal(reelsEnabled({}), false);
+  assert.equal(reelsEnabled({ REELS_ENABLED: "yes" }), true);
+  assert.equal(reelsTestMode({}), true);
+  assert.equal(reelsTestMode({ REELS_TEST_MODE: "0" }), false);
+  assert.equal(reelsMode({}), "disabled");
+  assert.equal(reelsMode({ REELS_ENABLED: "1" }), "test");
+  assert.equal(reelsMode({ REELS_ENABLED: "1", REELS_TEST_MODE: "off" }), "live");
+
+  for (const id of ["adtec", "nhy"]) {
+    const cfg = loadReelsConfig(id, root);
+    assert.equal(cfg.enabled, true);
+    assert.deepEqual(cfg.enabledPlatforms, ["facebook", "instagram", "youtube", "tiktok"]);
+    assert.deepEqual(cfg.postingSlots, ["07:15", "19:00"]);
+    assert.equal(cfg.timezone, "Europe/Berlin");
+    assert.equal(cfg.durationMin, 30);
+    assert.equal(cfg.durationMax, 45);
+    assert.equal(cfg.sceneCount, 5);
+    assert.equal(cfg.maxAiStills, 1);
+    assert.equal(cfg.cooldownHours, 11);
+    assert.equal(cfg.aiNoticeReview.includes("TODO_OWNER_REVIEW"), true);
+    assert.equal(cfg.notices.fr.clone, undefined);
+    const raw = readFileSync(join(root, "tenants", id, "reels.json"), "utf8");
+    assert.equal(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(raw), false);
+    assert.equal(/\+\d{7,}/.test(raw), false);
+  }
+  const doc = readFileSync(join(root, "docs", "REELS.md"), "utf8");
+  for (const name of ["REELS_ENABLED", "REELS_TEST_MODE", "CRON_SECRET"]) {
+    assert.equal(doc.includes(name), true, name);
+  }
+  assert.match(doc, /clone_salomon/);
+  assert.match(doc, /generic_tts/);
+  assert.match(doc, /\/api\/reels\/next/);
+  assert.match(doc, /Contabo/);
+});
