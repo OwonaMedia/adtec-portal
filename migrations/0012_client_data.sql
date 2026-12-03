@@ -1,4 +1,4 @@
--- Kundendaten (Bauherren von ADTEC). Jede Zeile gehoert genau einem Kundenkonto (users.id, Rolle client).
+-- Kundendaten (Bauherren dieses Mandanten). Jede Zeile gehoert genau einem Kundenkonto (users.id, Rolle client).
 alter table users add column phone text check (phone is null or phone ~ '^\+[1-9][0-9]{7,14}$');
 
 create table client_projects (
@@ -22,7 +22,7 @@ create table client_milestones (
   done_at date
 );
 
--- Angebote und Rechnungen. Zahlungsstatus wird von ADTEC gepflegt, nicht automatisch aus Mobile Money.
+-- Angebote und Rechnungen. Zahlungsstatus wird vom Mandanten gepflegt, nicht automatisch aus Mobile Money.
 create table client_billing (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references users(id) on delete cascade,

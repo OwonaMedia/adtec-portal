@@ -1,13 +1,13 @@
 {
-  "name": "grund-owona",
+  "name": "portal-core",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/migrate.mjs && next build",
+    "dev": "node scripts/prepare-tenant.mjs && next dev",
+    "build": "node scripts/prepare-tenant.mjs && node scripts/migrate.mjs && next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "test:db": "tsx --test tests/codes-db.itest.ts",
+    "test": "TENANT_ID=${TENANT_ID:-adtec} node scripts/prepare-tenant.mjs && TENANT_ID=${TENANT_ID:-adtec} tsx --test tests/*.test.mjs",
+    "test:db": "TENANT_ID=${TENANT_ID:-adtec} tsx --test tests/*.itest.ts",
     "seed:test": "tsx scripts/seed-test.ts"
   },
   "dependencies": {

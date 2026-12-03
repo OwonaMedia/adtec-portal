@@ -5,6 +5,9 @@ import { permitReviewEnd } from "@/lib/assistant-core";
 import { dateTime, xaf } from "@/lib/format";
 import Shell from "@/components/Shell";
 import { addAppointment, addDoc, addMilestone, saveBilling, saveClientPhone, saveMediaConsent, savePermit, saveProject, withdrawOwnMedia } from "./actions";
+import { tenant } from "@/lib/tenant";
+
+const brand = tenant();
 
 export const dynamic = "force-dynamic";
 
@@ -18,10 +21,10 @@ const L = {
 } as const;
 
 const PL = {
-  en: { h: "Building permit", who: { open: "Not yet defined", el: "ADTEC Construction", client: "Client" } as Record<string, string>, by: "Responsible", st: { not_started: "Not started", preparing: "Preparing documents", submitted: "Submitted", notice_posted: "Public notice posted", in_review: "In review", approved: "Approved", refused: "Refused" } as Record<string, string>,
+  en: { h: "Building permit", who: { open: "Not yet defined", el: brand.texts.en.permitResponsible, client: "Client" } as Record<string, string>, by: "Responsible", st: { not_started: "Not started", preparing: "Preparing documents", submitted: "Submitted", notice_posted: "Public notice posted", in_review: "In review", approved: "Approved", refused: "Refused" } as Record<string, string>,
     it: { application: "Application (stamped, signed)", urban_cert: "Certificate of urban planning", ownership: "Proof of ownership (max. 6 months old)", bill_of_works: "Bill of works", site_plan: "Site and location plan", execution_plans: "Execution plans", drainage_plan: "Drainage plan", structural_calc: "Structural calculation (multi-storey)", eia: "Environmental assessment (if required)" } as Record<string, string>,
     state: { missing: "Missing", ready: "Ready", submitted: "Submitted", not_needed: "Not needed" } as Record<string, string>, sub: "Submitted on", rec: "Receipt no.", appr: "Approved on", rev: "Legal review period ends about", hint: "Deadlines and document list come from an unverified text; confirm with the Buea Council. Information only, not legal advice." },
-  fr: { h: "Permis de construire", who: { open: "Pas encore défini", el: "ADTEC Construction", client: "Client" } as Record<string, string>, by: "Responsable", st: { not_started: "Pas commencé", preparing: "Préparation du dossier", submitted: "Déposé", notice_posted: "Affichage public fait", in_review: "En instruction", approved: "Accordé", refused: "Refusé" } as Record<string, string>,
+  fr: { h: "Permis de construire", who: { open: "Pas encore défini", el: brand.texts.fr.permitResponsible, client: "Client" } as Record<string, string>, by: "Responsable", st: { not_started: "Pas commencé", preparing: "Préparation du dossier", submitted: "Déposé", notice_posted: "Affichage public fait", in_review: "En instruction", approved: "Accordé", refused: "Refusé" } as Record<string, string>,
     it: { application: "Demande (timbrée, signée)", urban_cert: "Certificat d'urbanisme", ownership: "Preuve de propriété (moins de 6 mois)", bill_of_works: "Devis descriptif", site_plan: "Plan de masse et de situation", execution_plans: "Plans d'exécution", drainage_plan: "Plan d'assainissement", structural_calc: "Note de calcul (étages)", eia: "Étude d'impact (si requise)" } as Record<string, string>,
     state: { missing: "Manquant", ready: "Prêt", submitted: "Déposé", not_needed: "Non requis" } as Record<string, string>, sub: "Déposé le", rec: "N° de récépissé", appr: "Accordé le", rev: "Fin du délai légal d'instruction environ", hint: "Délais et pièces proviennent d'un texte non vérifié ; à confirmer auprès de la Buea Council. Information uniquement, pas un conseil juridique." },
 } as const;

@@ -1,21 +1,14 @@
-import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
+import { cronGate } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-// Monitoring: DB erreichbar, Rueckstau im Versand. Nur mit CRON_SECRET; liefert nur Zahlen, keine Personendaten.
+// Zahlen zum Versandstau, keine Personendaten. Trotzdem nicht öffentlich: jeder Aufruf liest die Datenbank.
 const MAX_AGE_MIN = 15;
 
-function ok(h: string | null): boolean {
-  const s = process.env.CRON_SECRET;
-  const given = (h ?? "").replace(/^Bearer /, "");
-  if (!s || !given) return false;
-  const a = Buffer.from(given), b = Buffer.from(s);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function GET(req: Request) {
-  if (!ok(req.headers.get("authorization"))) return new Response("forbidden", { status: 403 });
+  const denied = cronGate(req.headers.get("authorization"), process.env.CRON_SECRET);
+  if (denied) return denied;
   try {
     const sql = db();
     const [o] = await sql`select count(*)::int as n, coalesce(extract(epoch from now() - min(created_at)) / 60, 0)::int as oldest_min from outbox where status = 'queued'`;

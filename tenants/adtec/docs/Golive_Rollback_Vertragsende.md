@@ -3,7 +3,7 @@
 Status: **Blockiert – kein Livegang.** Kein Punkt gilt als erfüllt ohne Nachweis (Spalte „Nachweis").
 
 ## Architektur-Befund Mandantentrennung
-Das System hat keine Mandantenspalte. Trennung = eine eigene Datenbank, eigene Secrets und eigene Domain pro Mandant (hier nur ADTEC). Ein Cross-Tenant-Test im Code ist daher nicht sinnvoll; nachzuweisen ist stattdessen: ADTEC-Deployment nutzt keine DB, Secrets oder Bot-Tokens eines anderen Mandanten. Kundentrennung innerhalb ADTEC (Client sieht nur eigene Daten) ist getestet (`npm run test:db`).
+Das System hat keine Mandantenspalte. Trennung = eine eigene Datenbank, eigene Secrets und eigene Domain pro Mandant. Der Kern testet das mit zwei Wegwerf-Datenbanken (`tests/tenant-isolation.itest.ts`). Kundentrennung innerhalb dieses Mandanten (Client sieht nur eigene Daten) bleibt in `npm run test:db`.
 
 ## Checkliste
 | Punkt | Status | Nachweis |

@@ -1,0 +1,34 @@
+# Cron auf dem Contabo-Server
+
+Entscheidung: keine Vercel-Crons und kein Vercel Pro. `vercel.json` enthält keinen Zeitplan. Die Aufrufe kommen von cron auf dem Contabo-Server.
+
+**Am Server wird nichts eingerichtet, solange Firmin das nicht freigibt.** Die Datei `ops/contabo/crontab.example` ist nur das Beispiel. Sie wird von diesem Repo nicht installiert, und hier wird kein Server, kein DNS und keine Vercel-Einstellung angefasst.
+
+## Endpunkte
+
+Beide Adressen sind aus dem Internet erreichbar. Der Aufruf braucht den Header `Authorization: Bearer` und den Wert von `CRON_SECRET`.
+
+- `POST` oder `GET /api/jobs/deliver` stellt wartende Telegram- und Messenger-Nachrichten sowie Personal-Antworten zu. Das sind Nachrichten an Endkunden.
+- `GET /api/health` liest nur Zähler: Datenbank erreichbar, Zahl und Alter wartender Nachrichten, unbeantwortete Zustellungen. Keine Namen, keine Telefonnummern, keine Nachrichtentexte.
+
+`CRON_SECRET` ist eine Umgebungsvariable je Mandant (eigenes Vercel-Projekt, eigener Wert). Sie steht nicht im Repo. Fehlt sie, antwortet `/api/jobs/deliver` mit 503 und sendet nichts. Ein falscher oder fehlender Header antwortet mit 401. Der Vergleich hasht beide Seiten und nutzt einen zeitkonstanten Vergleich, damit die Länge des Geheimnisses nicht aus der Laufzeit folgt.
+
+## Warum der Health-Check nicht öffentlich ist
+
+Ein Check ohne Personendaten dürfte öffentlich sein. Dieser Check hat keine Personendaten, aber er öffnet bei jedem Aufruf die Datenbank und nennt den Versandstau. Eine offene Adresse würde diese Lesezugriffe jedem ermöglichen. Deshalb gilt dasselbe Geheimnis wie für den Versand. Contabo sendet den Header mit. Ein leerer öffentlicher Lebenszeichen-Pfad ist nicht angelegt.
+
+## Geheimnis auf dem Server
+
+Pro Mandant eine Datei außerhalb des Repos, zum Beispiel `/etc/portal-cron/<id>.env`. Inhalt nur eine Zeile `CRON_SECRET=` und der Wert, der in der Vercel-Umgebung desselben Mandanten steht. Rechte `chmod 600`, Besitzer root. Die Datei nicht ins Repo, nicht ins Log, nicht mit `set -x` und nicht mit `curl -v` ausgeben. Das Beispiel im Crontab nennt nur `${CRON_SECRET}`.
+
+## Ruhezeit
+
+Die Ruhezeit 00:30–07:00 CET gilt nur für einen Job, der Nachrichten an Endkunden sendet. `/api/jobs/deliver` tut das, deshalb lässt das Beispiel diesen Aufruf in dem Fenster aus (kein Lauf von 00:30 bis 06:59 CET, nächster Lauf 07:00). `/api/health` sendet keine Nachricht, deshalb läuft er auch in der Ruhezeit, alle 5 Minuten. Es ist keine weitere Zeitregel ergänzt. `CRON_TZ=CET` setzt die genannten Uhrzeiten auf diesen Namen.
+
+## Ablauf, wenn die Freigabe da ist
+
+1. `CRON_SECRET` im Vercel-Projekt des Mandanten setzen. Nicht hier.
+2. Dieselbe Datei auf dem Server anlegen, `chmod 600`.
+3. Log-Verzeichnis anlegen, zum Beispiel `/var/log/portal-cron/`.
+4. Die Zeilen aus `ops/contabo/crontab.example` prüfen und erst dann in die Crontab des Servers übernehmen.
+5. Einmal von Hand aufrufen und nur den HTTP-Status lesen. 401 heißt falscher Header, 503 ohne Körper `unavailable` heißt fehlende Variable.

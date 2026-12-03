@@ -1,4 +1,6 @@
-// Reine Logik des Chat-Assistenten (ohne Datenbank).
+// Reine Logik des Chat-Assistenten (ohne Datenbank). Das Kundennummern-Praefix kommt aus der Mandantenkonfiguration.
+import { tenant } from "./tenant";
+
 export type ALang = "en" | "fr";
 
 export const norm = (s: string): string =>
@@ -8,11 +10,15 @@ export type Cmd =
   | { t: "help" } | { t: "status" } | { t: "tasks" } | { t: "documents" } | { t: "project" } | { t: "billing" } | { t: "appointments" } | { t: "permit" } | { t: "contact" } | { t: "mycode" } | { t: "logout" } | { t: "human" }
   | { t: "link"; customerNo: string; code: string } | { t: "link_help" } | { t: "yes" } | { t: "no" } | { t: "none" };
 
-const CUSTOMER_NO = /^ADT-\d{6}$/;
+function customerPrefix(): string {
+  const p = tenant().customerNoPrefix.toLowerCase();
+  if (!/^[a-z0-9]{2,8}$/.test(p)) throw new Error("customerNoPrefix ungueltig");
+  return p;
+}
 
 export function parseCmd(raw: string): Cmd {
   const t = norm(raw.replace(/^\//, ""));
-  const link = /^(?:link|lier|connexion|login)\s+(adt-\d{6})\s+(\d{8})$/.exec(t);
+  const link = new RegExp(`^(?:link|lier|connexion|login)\\s+(${customerPrefix()}-\\d{6})\\s+(\\d{8})$`).exec(t);
   if (link) return { t: "link", customerNo: link[1].toUpperCase(), code: link[2] };
   if (/^(link|lier|connexion|login)$/.test(t)) return { t: "link_help" };
   if (/^(help|aide|start|menu|\?)$/.test(t)) return { t: "help" };
@@ -32,7 +38,7 @@ export function parseCmd(raw: string): Cmd {
   return { t: "none" };
 }
 
-export const isCustomerNo = (s: string) => CUSTOMER_NO.test(s);
+export const isCustomerNo = (s: string) => new RegExp(`^${customerPrefix().toUpperCase()}-\\d{6}$`).test(s);
 
 export type Entry = { id: string; title: string; keywords: string; body: string };
 

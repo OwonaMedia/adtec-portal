@@ -1,8 +1,12 @@
+import { tenant } from "./tenant";
+
 export type Lang = "fr" | "en";
 export const LANGS: Lang[] = ["fr", "en"];
 
+const brand = tenant();
+
 const en = {
-  appName: "ADTEC",
+  appName: brand.name,
   tagline: "Client dashboard",
   loginTitle: "Sign in",
   email: "Email",
@@ -87,7 +91,7 @@ const en = {
   role_contractor: "Contractor / trade",
   role_advisor: "Advisor (notary, surveyor)",
   role_lawyer: "Lawyer",
-  role_staff: "ADTEC staff",
+  role_staff: brand.texts.en.roleStaff,
   role_marketer: "Marketer",
   role_director: "Managing director (read-only)",
   teamTitle: "Team and invitations",
@@ -115,7 +119,7 @@ const en = {
   level_1: "View",
   level_2: "Edit",
   acceptTitle: "Create your account",
-  acceptIntro: "You are invited to ADTEC with the role",
+  acceptIntro: brand.texts.en.acceptIntro,
   yourName: "Your name",
   passwordMin: "Password (at least 12 characters)",
   createAccount: "Create account",
@@ -130,7 +134,7 @@ const en = {
 export type Key = keyof typeof en;
 
 const fr: Record<Key, string> = {
-  appName: "ADTEC",
+  appName: brand.name,
   tagline: "Espace client",
   loginTitle: "Connexion",
   email: "E-mail",
@@ -215,7 +219,7 @@ const fr: Record<Key, string> = {
   role_contractor: "Entreprise / corps de métier",
   role_advisor: "Conseil (notaire, géomètre)",
   role_lawyer: "Avocat",
-  role_staff: "Personnel ADTEC",
+  role_staff: brand.texts.fr.roleStaff,
   role_marketer: "Marketeur",
   role_director: "Gérant (lecture seule)",
   teamTitle: "Équipe et invitations",
@@ -243,7 +247,7 @@ const fr: Record<Key, string> = {
   level_1: "Lecture",
   level_2: "Modification",
   acceptTitle: "Créez votre compte",
-  acceptIntro: "Vous êtes invité(e) sur ADTEC avec le rôle",
+  acceptIntro: brand.texts.fr.acceptIntro,
   yourName: "Votre nom",
   passwordMin: "Mot de passe (au moins 12 caractères)",
   createAccount: "Créer le compte",

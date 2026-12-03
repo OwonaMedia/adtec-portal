@@ -1,0 +1,51 @@
+{
+  "id": "nhy",
+  "name": "NHY",
+  "legalName": "NHY Construction",
+  "legalEntity": "NHY Construction",
+  "domain": "nhy.ndasi.com",
+  "siteUrl": "https://nhy.ndasi.com",
+  "customerNoPrefix": "ADT",
+  "landing": { "themeColor": "#1d3930", "iconHref": "assets/images/mark.svg" },
+  "colors": {
+    "themeLight": "#1d5a3c",
+    "themeDark": "#131614",
+    "manifestBackground": "#111111",
+    "manifestTheme": "#e0a91c",
+    "accent": "#1d5a3c",
+    "accentInk": "#fff",
+    "accentDark": "#73d0a0",
+    "accentInkDark": "#0c1a12"
+  },
+  "manifestSvgIcon": true,
+  "modules": ["overview", "tasks", "permits", "budget", "risks", "diary", "documents", "team", "codes", "my"],
+  "roleOverrides": {},
+  "bot": {
+    "telegramUsername": "NHY_bot",
+    "messengerUsernameEnv": "MESSENGER_PAGE_USERNAME"
+  },
+  "texts": {
+    "en": {
+      "roleStaff": "NHY staff",
+      "acceptIntro": "You are invited to NHY with the role",
+      "consentChat": "I agree that NHY may contact me in the chat app I choose (Telegram or Facebook Messenger) to send my personal code and a notice when it is used. I can withdraw at any time by sending STOP ALL in the chat.",
+      "consentPromo": "Optional: I also want to receive offers and promotions from NHY in this chat. This has no effect on my project. I can withdraw at any time by sending STOP.",
+      "consentWa": "I agree that NHY may contact me on WhatsApp at this number to send my verification code and my personal code. I can withdraw at any time by sending STOP ALL.",
+      "assistantNoMatch": "I do not have a reliable answer to that. Should I forward your question to an NHY staff member? Reply YES or NO. (Your question text will be passed on.)",
+      "assistantForwarded": "Thank you. Your question was forwarded; NHY will get back to you.",
+      "assistantNoPhone": "No phone number is linked to your account; ask NHY.",
+      "permitResponsible": "NHY Construction"
+    },
+    "fr": {
+      "roleStaff": "Personnel NHY",
+      "acceptIntro": "Vous êtes invité(e) sur NHY avec le rôle",
+      "consentChat": "J'accepte que NHY me contacte dans l'application que je choisis (Telegram ou Facebook Messenger) pour envoyer mon code personnel et un avis lors de son utilisation. Je peux retirer mon accord à tout moment en envoyant STOP TOUT dans la discussion.",
+      "consentPromo": "Facultatif : je souhaite aussi recevoir des offres et promotions de NHY dans cette discussion. Cela n'a aucun effet sur mon projet. Je peux retirer mon accord à tout moment en envoyant STOP.",
+      "consentWa": "J'accepte que NHY me contacte sur WhatsApp à ce numéro pour envoyer mon code de vérification et mon code personnel. Je peux retirer mon accord à tout moment en envoyant STOP TOUT.",
+      "assistantNoMatch": "Je n'ai pas de réponse fiable. Dois-je transmettre votre question à un collaborateur NHY ? Répondez OUI ou NON. (Le texte de votre question sera transmis.)",
+      "assistantForwarded": "Merci. Votre question a été transmise ; NHY vous répondra.",
+      "assistantNoPhone": "Aucun numéro n'est lié à votre compte ; contactez NHY.",
+      "permitResponsible": "NHY Construction"
+    }
+  }
+}
