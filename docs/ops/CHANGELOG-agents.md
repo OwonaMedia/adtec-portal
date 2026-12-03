@@ -8,6 +8,7 @@
 - Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst.
 - Freigabe: KI-Hinweis `approved 2026-12-03`. Die Autorenliste trägt weiter `TODO_OWNER_CONFIRM`. Die Reel-Hinweise in `reels.json` sind ein eigenes Feld und bleiben `TODO_OWNER_REVIEW`.
 - Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/7
 
 ## 2026-12-03 – Reels
 
