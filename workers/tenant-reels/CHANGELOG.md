@@ -1,5 +1,8 @@
 # Changelog: workers/tenant-reels
 
+## 0.1.1 (2026-12-03)
+- Fix: cover frame is taken mid-scene (not inside a crossfade).
+
 ## 0.1.0 (2026-12-03)
 - New: reel worker for the Bauportal tenants (tenant A, tenant B). Test mode is the default (`REELS_TEST_MODE=1`): rendering only, no posting, no social API calls, no report to the portal.
 - Portal client for `GET /api/reels/next` (204/404/empty = no job, retry on 5xx) and `POST /api/reels/:id/result`.

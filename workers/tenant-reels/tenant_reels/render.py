@@ -50,6 +50,12 @@ def scene_durations(n: int, total: float) -> List[float]:
     return [d] * n
 
 
+def cover_time(n: int, total: float) -> float:
+    """Middle of the second scene: no crossfade, no hook, no AI notice box (those only sit on the first/last seconds)."""
+    d = scene_durations(n, total)[0]
+    return (d - XFADE) + d / 2.0 - XFADE / 2.0
+
+
 def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bool) -> str:
     durs = scene_durations(n, total)
     parts = []
