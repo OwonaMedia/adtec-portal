@@ -25,6 +25,17 @@ function str(obj: Record<string, unknown>, key: string, where: string): string {
   return v;
 }
 
+function readPrefixes(raw: unknown, where: string): string[] {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw new Error(`Mandantenkonfiguration ${where}: legacyCustomerNoPrefixes`);
+  return raw.map((item) => {
+    if (typeof item !== "string" || !/^[A-Z0-9]{2,8}$/.test(item)) {
+      throw new Error(`Mandantenkonfiguration ${where}: legacyCustomerNoPrefixes`);
+    }
+    return item;
+  });
+}
+
 function hex(obj: Record<string, unknown>, key: string, where: string): string {
   const v = str(obj, key, where);
   if (!HEX.test(v)) throw new Error(`Mandantenkonfiguration ${where}: ${key} ist keine Farbe`);
@@ -90,6 +101,7 @@ export function loadTenant(id: string): TenantConfig {
     domain: str(raw, "domain", path),
     siteUrl: str(raw, "siteUrl", path),
     customerNoPrefix: str(raw, "customerNoPrefix", path),
+    legacyCustomerNoPrefixes: readPrefixes(raw.legacyCustomerNoPrefixes, path),
     landing: { themeColor: hex(landing, "themeColor", path), iconHref: str(landing, "iconHref", path) },
     colors: {
       themeLight: hex(colors, "themeLight", path),
@@ -114,6 +126,9 @@ export function loadTenant(id: string): TenantConfig {
     },
   };
   if (!/^[A-Z0-9]{2,8}$/.test(cfg.customerNoPrefix)) throw new Error(`Mandantenkonfiguration ${path}: customerNoPrefix`);
+  if (cfg.legacyCustomerNoPrefixes.includes(cfg.customerNoPrefix)) {
+    throw new Error(`Mandantenkonfiguration ${path}: legacyCustomerNoPrefixes`);
+  }
   if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(cfg.bot.telegramUsername)) {
     throw new Error(`Mandantenkonfiguration ${path}: telegramUsername`);
   }

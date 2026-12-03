@@ -25,7 +25,7 @@ from .config import Config
 from .music_plan import MusicPlan, choose_music_plan, record_music_plan, tempo_for_genre
 
 # Around NDASI/OM reel (and their music generate) slots — do not start a new job then.
-# tenant reel timers (10:30/18:00 and 12:00/21:30) already sit outside these windows.
+# tenant reel timers (10:30/18:00 and 11:30/21:00) already sit outside these windows.
 MUSIC_BUSY: Tuple[Tuple[dtime, dtime], ...] = (
     (dtime(6, 50), dtime(7, 40)),   # NDASI generate 07:00, digest+reel 07:15
     (dtime(7, 50), dtime(8, 25)),   # OM promo reels 08:00

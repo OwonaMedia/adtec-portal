@@ -15,13 +15,15 @@
     { "name": "Salomon Owona", "url": "https://ndasi.com" },
     { "name": "Etuge Lovert", "role": "Managing director / Gérant" }
   ],
-  "authorNote": "TODO_OWNER_CONFIRM: rotation between the agency author and the managing director named in the impressum.",
+  "authorNote": "confirmed 2026-12-03",
   "aiNotice": {
     "en": "Written by AI, assisted by {author}",
     "fr": "Rédigé par une IA, assisté par {author}"
   },
   "aiNoticeReview": "approved 2026-12-03",
   "timezone": "Europe/Berlin",
+  "blogSlot": "07:45",
+  "imageContext": "Cameroon and West or Central Africa: local people, local architecture, local materials and climate, and a city such as Yaounde, Douala or Limbe when it fits. No Western suburban houses.",
   "postingSlots": ["09:00", "13:00", "17:30"],
   "bannedWords": ["casino", "crypto"],
   "topicSource": {

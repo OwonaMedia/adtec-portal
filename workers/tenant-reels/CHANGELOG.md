@@ -1,5 +1,8 @@
 # Changelog: workers/tenant-reels
 
+## 0.1.7 (2026-12-03)
+- Blog timers: adtec 07:45, nhy 08:35 Europe/Berlin. Reel timers: adtec 10:30 and 18:00, nhy 11:30 and 21:00. Installed disabled. Reel test mode stays on until REELS_TEST_MODE=0.
+
 ## 0.1.6 (2026-12-03)
 - Music is generated through owona-music (`POST /reel/audio/generate` on 127.0.0.1:8001), the same path as the NDASI/OM reels: own/allowed library, not stock or third-party tracks. A unique seed is always sent so beds are not bit-identical. Genre, mood and tempo rotate (afrobeats / amapiano / hiphop, recent-N 10, no same genre twice in a row). Generation is deferred during NDASI/OM reel windows. Voice is ducked over the bed (default 12 dB). `MCP_API_TOKEN` is required for a real bed; the sine pad stays a test-mode last resort.
 

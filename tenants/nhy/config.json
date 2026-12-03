@@ -5,7 +5,8 @@
   "legalEntity": "NHY Construction",
   "domain": "nhy.ndasi.com",
   "siteUrl": "https://nhy.ndasi.com",
-  "customerNoPrefix": "ADT",
+  "customerNoPrefix": "NHY",
+  "legacyCustomerNoPrefixes": ["ADT"],
   "landing": { "themeColor": "#1d3930", "iconHref": "assets/images/mark.svg" },
   "colors": {
     "themeLight": "#1d5a3c",

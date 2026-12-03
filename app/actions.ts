@@ -3,8 +3,11 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import postgres from "postgres";
+import { customerNoFromSeq } from "@/lib/customer-no";
 import { db } from "@/lib/db";
 import { hashPassword, newToken, safeEqual, sha256, verifyPassword } from "@/lib/crypto";
+import { tenant } from "@/lib/tenant";
 import {
   audit, currentUser, endSession, rateLimited, requireUser, setLangCookie, startSession,
 } from "@/lib/session";
@@ -21,6 +24,11 @@ const pick = <T extends string>(v: string, allowed: readonly T[], fallback: T): 
   (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 const safePath = (p: string): string => (p.startsWith("/") && !p.startsWith("//") ? p : "/dashboard");
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function nextCustomerNo(sql: postgres.Sql | postgres.TransactionSql): Promise<string> {
+  const rows = await sql`select nextval('customer_no_seq')::int as n`;
+  return customerNoFromSeq(tenant().customerNoPrefix, Number(rows[0].n));
+}
 
 // ---------- Anmeldung ----------
 
@@ -42,8 +50,9 @@ export async function login(f: FormData) {
     const adminEmail = (process.env.ADMIN_EMAIL ?? "").trim().toLowerCase();
     const adminPassword = process.env.ADMIN_PASSWORD ?? "";
     if (n === 0 && adminEmail && adminPassword.length >= 12 && email === adminEmail && safeEqual(password, adminPassword)) {
-      const created = await db()`insert into users (email, name, password_hash, role, lang)
-        values (${email}, 'Owner', ${hashPassword(password)}, 'owner', 'en') returning id`;
+      const customerNo = await nextCustomerNo(db());
+      const created = await db()`insert into users (email, name, password_hash, role, lang, customer_no)
+        values (${email}, 'Owner', ${hashPassword(password)}, 'owner', 'en', ${customerNo}) returning id`;
       userId = created[0].id;
       await audit(userId, "owner_created");
     }
@@ -118,8 +127,9 @@ export async function acceptInvite(token: string, f: FormData) {
         where token_hash = ${sha256(token)} and used_at is null and revoked_at is null and expires_at > now()
         for update`;
       if (!inv.length) throw new Error("invalid");
-      const created = await tx`insert into users (email, name, password_hash, role, lang)
-        values (${email}, ${name}, ${hashPassword(password)}, ${inv[0].role}, ${lang}) returning id`;
+      const customerNo = await nextCustomerNo(tx);
+      const created = await tx`insert into users (email, name, password_hash, role, lang, customer_no)
+        values (${email}, ${name}, ${hashPassword(password)}, ${inv[0].role}, ${lang}, ${customerNo}) returning id`;
       await tx`update invitations set used_at = now(), used_by = ${created[0].id} where id = ${inv[0].id}`;
       result.id = created[0].id;
     });

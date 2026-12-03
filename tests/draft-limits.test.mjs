@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { gateArticle } from "../lib/caption-gate.ts";
 import { noticeForAuthor } from "../lib/caption-gate.ts";
 import {
+  brandIssue,
   completeDraft,
   draftFailure,
   draftFromModel,
   DRAFT_LIMITS,
   generationPrompt,
   trimAtWord,
+  withImageContext,
 } from "../lib/content-gen.ts";
 import { loadSocialConfig } from "../lib/social-config.ts";
 import { PLATFORMS } from "../lib/social-env.ts";
@@ -70,9 +72,52 @@ test("zu lange SEO-Beschreibung wird an der Wortgrenze gekürzt", () => {
     assert.equal(cut.includes("…"), false);
     assert.equal(trimAtWord(seo, 160), cut);
   }
-  const prompt = generationPrompt("Roof", "Keep water out.", cfg, "https://example.test");
+  const prompt = generationPrompt("Roof", "Keep water out.", cfg, "https://example.test", "NHY Construction");
   assert.match(prompt, /English blog\.en limits:.*seoTitle <= 70.*seoDescription <= 160/);
   assert.match(prompt, /French blog\.fr limits:.*seoTitle <= 70.*seoDescription <= 160/);
+  assert.match(prompt, /NHY Construction/);
+  assert.match(prompt, /Cameroon/);
+  const picture = withImageContext("A timber roof in daylight", cfg.imageContext);
+  assert.ok(picture.length <= 400);
+  assert.match(picture, /Cameroon/);
+  assert.match(picture, /timber roof/);
+});
+
+function namedDraft(company) {
+  const model = {
+    categorySlug: cfg.categories[0].slug,
+    blog: blog("Short outlet."),
+    captions: captions(),
+  };
+  for (const lang of ["en", "fr"]) {
+    model.blog[lang].excerpt = `${model.blog[lang].excerpt} ${company}`;
+    model.blog[lang].bodyMd = `${model.blog[lang].bodyMd} ${company}`;
+  }
+  for (const platform of Object.keys(model.captions)) {
+    model.captions[platform].en = `${model.captions[platform].en} ${company}`;
+    model.captions[platform].fr = `${model.captions[platform].fr} ${company}`;
+  }
+  return model;
+}
+
+test("der Firmenname muss im Text stehen, eine falsche Elision auch", async () => {
+  const company = "NHY Construction";
+  const missing = draftFromModel(namedDraft("ADTEC Construction"), cfg);
+  assert.equal(brandIssue(missing, company), "en.body.brand");
+  const present = draftFromModel(namedDraft(company), cfg);
+  assert.equal(brandIssue(present, company), null);
+  present.blog.fr.bodyMd = `d'NHY Construction hält das Dach. ${present.blog.fr.bodyMd}`;
+  assert.equal(brandIssue(present, company), "fr.elision");
+  const calls = [];
+  const fetchImpl = async () => {
+    calls.push(1);
+    const model = calls.length === 1 ? namedDraft("ADTEC Construction") : namedDraft(company);
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(model) } }] }), { status: 200 });
+  };
+  const result = await completeDraft("Write it.", cfg, { DEEPSEEK_API_KEY: "test-key-1" }, fetchImpl, company);
+  assert.equal(calls.length, 2);
+  assert.equal(result.reason, null);
+  assert.match(result.draft.blog.fr.bodyMd, /NHY Construction/);
 });
 
 test("leerer Text und Preis bleiben abgelehnt", () => {

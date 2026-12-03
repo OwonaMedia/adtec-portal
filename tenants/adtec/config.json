@@ -6,6 +6,7 @@
   "domain": "adtec.ndasi.com",
   "siteUrl": "https://adtec.ndasi.com",
   "customerNoPrefix": "ADT",
+  "legacyCustomerNoPrefixes": [],
   "landing": { "themeColor": "#1d3930", "iconHref": "favicon.ico" },
   "colors": {
     "themeLight": "#1d5a3c",

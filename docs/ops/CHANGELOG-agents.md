@@ -1,5 +1,16 @@
 # Agenten-Änderungen
 
+## 2026-12-03 – Mandanteninhalt, Zeiten, Nummern, Reels
+
+- Was: Blog und Bildunterschriften nennen den Firmennamen aus der Konfiguration. Fehlt er, oder ist die französische Elision falsch, wird einmal neu angefragt. `imageContext` setzt den Kamerun-Kontext für Cloudflare-Bilder. Die systemd-Drop-ins und das Crontab-Beispiel stehen auf Blog 07:45 (adtec) und 08:35 (nhy), Reels 10:30 und 18:00 (adtec) sowie 11:30 und 21:00 (nhy), `Europe/Berlin`. Die Reel-Timer bleiben deaktiviert und im Testmodus. Die Autorenliste ist `confirmed 2026-12-03`, der Reel-Hinweiswortlaut `approved 2026-12-03`. Neue nhy-Kundennummern beginnen mit dem Präfix aus der Konfiguration, alte `ADT`-Nummern bleiben gültig. Ein veröffentlichter Artikel legt eine Reel-Zeile an. Die Blogseite zeigt das Video. YouTube und TikTok in der Warteschlange übernehmen die Datei. `docs/TENANT-SYSTEM-PROMPT.md` beschreibt den Kern. README und HANDOFF nennen nicht mehr Limbewood.
+- Warum: Firmin hat das am 2026-12-03 um 13:22 freigegeben.
+- Wo: `lib/content-gen.ts`, `lib/social-service.ts`, `lib/reels-plan.ts`, `lib/reels-service.ts`, `lib/customer-no.ts`, `lib/assistant-core.ts`, `tenants/*/social.json`, `tenants/*/reels.json`, `tenants/*/config.json`, `docs/TENANT-SYSTEM-PROMPT.md`, `workers/tenant-reels/`, `ops/contabo/crontab.example`.
+- Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst. Bestehende Kundennummern werden nicht umgeschrieben.
+- Freigabe: Autorenliste und Reel-Hinweiswortlaut am 2026-12-03. Die Umgebungsvariablen `REELS_ENABLED` und `REELS_TEST_MODE` bleiben im Code bei den bisherigen Vorgaben.
+- Status: Pull Request offen, nicht gemergt.
+- Umgebung: Produktion je Mandant braucht für echte Reels `REELS_ENABLED=1` und `REELS_TEST_MODE=0`. Das setzt dieser Lauf nicht.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/13
+
 ## 2026-12-03 – SEO-Länge im Blog-Job
 
 - Was: Der Blog-Job hat den ersten Entwurf verworfen, weil `seoDescription` 163 Zeichen hatte (Grenze 160), und das Thema auf `error` gesetzt. Der Prompt nennt die Feldgrenzen für Englisch und Französisch. SEO- und Kurzfelder werden an der Wortgrenze gekürzt. Ein weiterhin ungültiger Entwurf wird einmal neu erzeugt. `content_topics.attempts` zählt Fehlversuche. Offene Themen kommen zuerst, danach Fehler mit `format` oder `generation failed`, solange `attempts` unter 3 liegt. So laufen die zwei bereits fehlgeschlagenen Themen wieder, ohne einen Datenbankeingriff.

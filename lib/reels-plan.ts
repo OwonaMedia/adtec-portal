@@ -1,4 +1,5 @@
 import { hostsFromSite } from "./caption-gate";
+import { withImageContext } from "./content-gen";
 import { buildReelCaptions, gateReelCaption } from "./reels-gate";
 import { voiceMode } from "./reels-voice";
 
@@ -49,6 +50,8 @@ export function composeReel(input: {
   durationMax: number;
   cta: string;
   notices: { clone?: string; generic: string };
+  articleText?: string;
+  imageContext?: string;
 }): {
   voiceMode: "clone_salomon" | "generic_tts";
   script: string;
@@ -90,7 +93,9 @@ export function composeReel(input: {
     });
     if (!result.ok) for (const reason of result.reasons) reasons.push(`${platform}:${reason}`);
   }
-  const script = spokenLine(input.title, input.brandClose);
+  const article = (input.articleText ?? "").replace(/\s+/g, " ").trim();
+  const hook = article ? `${input.title.trim()}. ${article}` : input.title;
+  const script = spokenLine(hook, input.brandClose);
   if (!script || script.length > 160) reasons.push("script");
   const count = Math.max(1, input.sceneCount);
   const aiCount = mode && input.maxAiStills > 0 ? 1 : 0;
@@ -103,7 +108,7 @@ export function composeReel(input: {
     if (extra > 0) extra -= 1;
     const overlay = (input.overlays[i] ?? input.cta).trim();
     const visual = i < aiCount
-      ? { kind: "ai_still" as const, prompt: `Construction still, daylight, no text, no logos, no people. ${input.title.trim().slice(0, 80)}` }
+      ? { kind: "ai_still" as const, prompt: withImageContext(`Daylight construction still, no text, no logos. ${input.title.trim().slice(0, 80)}`, input.imageContext ?? "") }
       : { kind: "stock" as const, query: input.stockQueries[(i - aiCount) % Math.max(1, input.stockQueries.length)] ?? "house construction" };
     scenes.push({ index: i + 1, seconds, overlay, visual });
   }

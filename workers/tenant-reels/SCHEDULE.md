@@ -6,9 +6,9 @@ one global lock for the tenant reel worker (`/tmp/tenant_reels_global.lock`), so
 | Job | Time |
 |---|---|
 | tenant blog adtec (`tenant-blog@adtec`) | 07:45 |
-| tenant blog nhy (`tenant-blog@nhy`) | 08:30 |
+| tenant blog nhy (`tenant-blog@nhy`) | 08:35 |
 | tenant reels adtec (`tenant-reels@adtec`) | 10:30, 18:00 |
-| tenant reels nhy (`tenant-reels@nhy`) | 12:00, 21:30 |
+| tenant reels nhy (`tenant-reels@nhy`) | 11:30, 21:00 |
 
 All units are installed disabled. Activate per tenant only after the portal API is live, CRON_SECRET is set and Firmin releases it.
 

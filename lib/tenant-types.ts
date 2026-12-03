@@ -24,6 +24,7 @@ export type TenantConfig = {
   domain: string;
   siteUrl: string;
   customerNoPrefix: string;
+  legacyCustomerNoPrefixes: string[];
   landing: { themeColor: string; iconHref: string };
   colors: {
     themeLight: string;

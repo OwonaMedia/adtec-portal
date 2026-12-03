@@ -143,6 +143,18 @@ test("Planer setzt die Stimme und lehnt einen Klon auf Französisch ab", () => {
   assert.equal(english.script.length <= 160, true);
   assert.match(english.script, /More on the journal/);
   assert.equal(english.scenes.scenes.filter((scene) => scene.visual.kind === "ai_still").length, 1);
+  const local = composeReel({
+    ...base,
+    lang: "en",
+    authorName: "Salomon Owona",
+    notices: notice.en,
+    articleText: "Keep the outlet clear before the rain.",
+    imageContext: "Cameroon and West or Central Africa: local people and local materials.",
+  });
+  assert.match(local.script, /Keep the outlet clear/);
+  const still = local.scenes.scenes.find((scene) => scene.visual.kind === "ai_still");
+  assert.match(still.visual.prompt, /Cameroon/);
+  assert.equal(still.visual.prompt.includes("no people"), false);
   assert.equal(english.scenes.scenes.length, 5);
   assert.equal(english.status, "planned");
   assert.match(english.captions.facebook, /Voice clone of Salomon Owona/);
@@ -226,14 +238,14 @@ test("Schalter: aus, Testmodus an, Mandantendatei", () => {
     const cfg = loadReelsConfig(id, root);
     assert.equal(cfg.enabled, true);
     assert.deepEqual(cfg.enabledPlatforms, ["facebook", "instagram", "youtube", "tiktok"]);
-    assert.deepEqual(cfg.postingSlots, ["07:15", "19:00"]);
+    assert.deepEqual(cfg.postingSlots, id === "nhy" ? ["11:30", "21:00"] : ["10:30", "18:00"]);
     assert.equal(cfg.timezone, "Europe/Berlin");
     assert.equal(cfg.durationMin, 30);
     assert.equal(cfg.durationMax, 45);
     assert.equal(cfg.sceneCount, 5);
     assert.equal(cfg.maxAiStills, 1);
     assert.equal(cfg.cooldownHours, 11);
-    assert.equal(cfg.aiNoticeReview.includes("TODO_OWNER_REVIEW"), true);
+    assert.equal(cfg.aiNoticeReview, "approved 2026-12-03");
     assert.equal(cfg.notices.fr.clone, undefined);
     const raw = readFileSync(join(root, "tenants", id, "reels.json"), "utf8");
     assert.equal(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(raw), false);
@@ -247,4 +259,16 @@ test("Schalter: aus, Testmodus an, Mandantendatei", () => {
   assert.match(doc, /generic_tts/);
   assert.match(doc, /\/api\/reels\/next/);
   assert.match(doc, /Contabo/);
+  const slot = (name) => readFileSync(join(root, "workers/tenant-reels/systemd/slots", name), "utf8");
+  assert.match(slot("blog-adtec.conf"), /07:45:00 Europe\/Berlin/);
+  assert.match(slot("blog-nhy.conf"), /08:35:00 Europe\/Berlin/);
+  assert.match(slot("adtec.conf"), /10:30:00 Europe\/Berlin/);
+  assert.match(slot("adtec.conf"), /18:00:00 Europe\/Berlin/);
+  assert.match(slot("nhy.conf"), /11:30:00 Europe\/Berlin/);
+  assert.match(slot("nhy.conf"), /21:00:00 Europe\/Berlin/);
+  const reelTimer = readFileSync(join(root, "workers/tenant-reels/systemd/tenant-reels@.timer"), "utf8");
+  assert.match(reelTimer, /disabled/i);
+  assert.match(reelTimer, /REELS_TEST_MODE=1/);
+  assert.equal(slot("adtec.conf").includes("07:15"), false);
+  assert.equal(slot("nhy.conf").includes("21:30"), false);
 });

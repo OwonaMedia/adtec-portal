@@ -1,5 +1,8 @@
 [Unit]
 Description=Tenant reel slots (%i), slots per tenant come from slots/<tenant>.conf drop-ins (staggered, see SCHEDULE.md)
+# Installed disabled. deploy.sh does not enable or start this timer.
+# Test mode is the default: REELS_TEST_MODE=1 until a tenant sets REELS_TEST_MODE=0.
+# Europe/Berlin drop-ins: adtec 10:30 and 18:00, nhy 11:30 and 21:00.
 
 [Timer]
 # No OnCalendar here on purpose: every instance needs its drop-in with its own staggered slots.

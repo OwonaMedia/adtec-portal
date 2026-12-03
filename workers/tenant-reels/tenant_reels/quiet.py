@@ -1,4 +1,4 @@
-"""Quiet-hours guard 00:30-07:00 Europe/Berlin and the slot clock (07:15 / 19:00)."""
+"""Quiet-hours guard 00:30-07:00 Europe/Berlin. Reel slots live in the systemd drop-ins."""
 from __future__ import annotations
 
 from datetime import datetime, time
@@ -7,7 +7,6 @@ from zoneinfo import ZoneInfo
 
 QUIET_START = time(0, 30)
 QUIET_END = time(7, 0)
-SLOTS = (time(7, 15), time(19, 0))
 
 
 def _local(now: Optional[datetime], tz: str) -> datetime:
