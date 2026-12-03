@@ -11,6 +11,8 @@ from typing import Dict, List, Optional, Sequence
 W, H, FPS, XFADE = 1080, 1920, 30, 0.4
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 LABEL_SECONDS = 3.0
+HOOK_SECONDS = 4.2   # as in the NDASI/OM reels: hook lower third (bottom edge at 62 % height) for the first 4.2 s
+COVER_T = 1.5        # cover = first scene with hook + AI notice, like the NDASI/OM reel frames
 VID = {".mp4", ".mov", ".webm"}
 
 
@@ -51,9 +53,8 @@ def scene_durations(n: int, total: float) -> List[float]:
 
 
 def cover_time(n: int, total: float) -> float:
-    """Middle of the second scene: no crossfade, no hook, no AI notice box (those only sit on the first/last seconds)."""
-    d = scene_durations(n, total)[0]
-    return (d - XFADE) + d / 2.0 - XFADE / 2.0
+    """NDASI/OM look: the cover is the opening frame (first scene, hook lower third, AI notice box on top)."""
+    return COVER_T
 
 
 def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bool) -> str:
@@ -73,8 +74,8 @@ def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bo
     box = "box=1:boxcolor=black@0.78:boxborderw=18"
     lab = (f"drawtext=fontfile={FONT}:textfile={textfiles['label']}:fontsize=40:fontcolor=white:{box}:line_spacing=8:"
            f"x=(w-text_w)/2:y=250:enable='lt(t,{LABEL_SECONDS})+gt(t,{total - LABEL_SECONDS:.3f})'")
-    hook = (f"drawtext=fontfile={FONT}:textfile={textfiles['hook']}:fontsize=54:fontcolor=white:borderw=3:bordercolor=black@0.75:"
-            f"line_spacing=8:x=max(65\\,(w-text_w)/2):y=h*0.62-text_h:enable='between(t,{LABEL_SECONDS + 0.2:.2f},{LABEL_SECONDS + 4.5:.2f})'")
+    hook = (f"drawtext=fontfile={FONT}:textfile={textfiles['hook']}:fontsize=52:fontcolor=white:borderw=3:bordercolor=black@0.75:"
+            f"line_spacing=8:x=max(65\\,(w-text_w)/2):y=h*0.62-text_h:enable='lt(t,{HOOK_SECONDS})'")
     end = (f"drawtext=fontfile={FONT}:textfile={textfiles['end']}:fontsize=48:fontcolor=white:{box}:line_spacing=10:"
            f"x=(w-text_w)/2:y=h*0.55:enable='gt(t,{total - LABEL_SECONDS:.3f})'")
     fo = f"fade=t=in:st=0:d=0.12,fade=t=out:st={total - 1.0:.3f}:d=1.0"
@@ -88,7 +89,7 @@ def render(scenes: Sequence[Path], audio: Path, out: Path, *, total: float, hook
         raise RenderError("ffmpeg missing")
     workdir.mkdir(parents=True, exist_ok=True)
     tf = {}
-    for k, txt, w, ln in (("hook", hook, 26, 3), ("label", label, 28, 2), ("end", endcard, 26, 3)):
+    for k, txt, w, ln in (("hook", hook, 30, 3), ("label", label, 28, 2), ("end", endcard, 26, 3)):
         p = workdir / f"{k}.txt"
         p.write_text(_wrap(txt, w, ln), encoding="utf-8")
         tf[k] = p

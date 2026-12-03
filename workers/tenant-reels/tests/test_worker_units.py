@@ -144,11 +144,9 @@ def test_run_once_idle_and_no_report_in_test_mode():
     assert run_once(cfg(), C(), now=datetime(2026, 12, 3, 8, 0, tzinfo=z))["status"] == "idle"
 
 
-def test_cover_time_avoids_crossfades_and_overlays():
-    from tenant_reels.render import XFADE, cover_time, scene_durations
+def test_cover_is_opening_frame_with_hook_and_notice():
+    from tenant_reels.render import COVER_T, HOOK_SECONDS, LABEL_SECONDS, XFADE, cover_time, scene_durations
     for total in (30.0, 40.0, 45.0):
-        d = scene_durations(5, total)[0]
         t = cover_time(5, total)
-        starts = [i * (d - XFADE) for i in range(1, 5)]
-        assert all(not (s - 0.2 <= t <= s + XFADE + 0.2) for s in starts)
-        assert 3.0 < t < total - 3.0
+        assert t == COVER_T < min(HOOK_SECONDS, LABEL_SECONDS)          # hook and AI notice are visible
+        assert t < scene_durations(5, total)[0] - XFADE                  # still inside the first scene
