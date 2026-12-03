@@ -8,6 +8,7 @@
 - Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst. Kein Crontab-Eintrag für das Rendern.
 - Freigabe: Keine. `REELS_ENABLED` bleibt aus, `REELS_TEST_MODE` an. Der Hinweis trägt `TODO_OWNER_REVIEW`.
 - Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/3
 
 ## 2026-12-03 – Blog und Social
 
