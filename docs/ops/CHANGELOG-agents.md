@@ -8,6 +8,7 @@
 - Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst. Das Cron-Beispiel ist nicht installiert.
 - Freigabe: Keine. Platzhalter und die markierten TODO-Zeilen bleiben beim Eigentümer.
 - Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/2
 
 ## 2026-12-03 – Cron von Vercel nach Contabo
 
