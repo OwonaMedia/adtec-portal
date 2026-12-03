@@ -66,7 +66,7 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
         proof = render.verify_label(out, label, wd / "render")
         if not proof["ok"]:
             raise RuntimeError("LABEL_GUARD: AI notice not verified in the picture")
-        cover = render.extract_frame(out, min(total * 0.4, total - 4), wd / f"{jid}.cover.png")
+        cover = render.extract_frame(out, render.cover_time(len(scenes), float(total)), wd / f"{jid}.cover.png")
         public_url = cover_url = ""
         if (not cfg.test_mode) if public_copy is None else public_copy:
             cfg.public_dir.mkdir(parents=True, exist_ok=True)
