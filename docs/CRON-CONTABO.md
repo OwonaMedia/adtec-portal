@@ -6,12 +6,14 @@ Entscheidung: keine Vercel-Crons und kein Vercel Pro. `vercel.json` enthält kei
 
 ## Endpunkte
 
-Beide Adressen sind aus dem Internet erreichbar. Der Aufruf braucht den Header `Authorization: Bearer` und den Wert von `CRON_SECRET`.
+Die Adressen sind aus dem Internet erreichbar. Der Aufruf braucht den Header `Authorization: Bearer` und den Wert von `CRON_SECRET`.
 
 - `POST` oder `GET /api/jobs/deliver` stellt wartende Telegram- und Messenger-Nachrichten sowie Personal-Antworten zu. Das sind Nachrichten an Endkunden.
 - `GET /api/health` liest nur Zähler: Datenbank erreichbar, Zahl und Alter wartender Nachrichten, unbeantwortete Zustellungen. Keine Namen, keine Telefonnummern, keine Nachrichtentexte.
+- `POST` oder `GET /api/jobs/blog` erzeugt aus dem nächsten offenen Thema einen Blogartikel und die Social-Texte. Ohne Modellanbieter tut der Job nichts und antwortet mit 200.
+- `POST` oder `GET /api/jobs/social` prüft die Warteschlange und versendet fällige Beiträge. `SOCIAL_TEST_MODE` ist standardmäßig an: dann wird nichts nach außen geschickt. Siehe `docs/SOCIAL.md`.
 
-`CRON_SECRET` ist eine Umgebungsvariable je Mandant (eigenes Vercel-Projekt, eigener Wert). Sie steht nicht im Repo. Fehlt sie, antwortet `/api/jobs/deliver` mit 503 und sendet nichts. Ein falscher oder fehlender Header antwortet mit 401. Der Vergleich hasht beide Seiten und nutzt einen zeitkonstanten Vergleich, damit die Länge des Geheimnisses nicht aus der Laufzeit folgt.
+`CRON_SECRET` ist eine Umgebungsvariable je Mandant (eigenes Vercel-Projekt, eigener Wert). Sie steht nicht im Repo. Fehlt sie, antworten `/api/jobs/deliver`, `/api/jobs/blog` und `/api/jobs/social` mit 503 und senden nichts. Ein falscher oder fehlender Header antwortet mit 401. Der Vergleich hasht beide Seiten und nutzt einen zeitkonstanten Vergleich, damit die Länge des Geheimnisses nicht aus der Laufzeit folgt.
 
 ## Warum der Health-Check nicht öffentlich ist
 
@@ -23,7 +25,7 @@ Pro Mandant eine Datei außerhalb des Repos, zum Beispiel `/etc/portal-cron/<id>
 
 ## Ruhezeit
 
-Die Ruhezeit 00:30–07:00 CET gilt nur für einen Job, der Nachrichten an Endkunden sendet. `/api/jobs/deliver` tut das, deshalb lässt das Beispiel diesen Aufruf in dem Fenster aus (kein Lauf von 00:30 bis 06:59 CET, nächster Lauf 07:00). `/api/health` sendet keine Nachricht, deshalb läuft er auch in der Ruhezeit, alle 5 Minuten. Es ist keine weitere Zeitregel ergänzt. `CRON_TZ=CET` setzt die genannten Uhrzeiten auf diesen Namen.
+Die Ruhezeit 00:30–07:00 CET gilt nur für einen Job, der Nachrichten an Endkunden sendet. `/api/jobs/deliver` tut das, deshalb lässt das Beispiel diesen Aufruf in dem Fenster aus (kein Lauf von 00:30 bis 06:59 CET, nächster Lauf 07:00). `/api/health` sendet keine Nachricht, deshalb läuft er auch in der Ruhezeit, alle 5 Minuten. `/api/jobs/blog` und `/api/jobs/social` schicken keine Chat-Nachricht an Endkunden. Sie laufen alle 15 Minuten, auch in der Ruhezeit. Ob ein Social-Beitrag wirklich rausgeht, entscheiden die Sendezeiten in `tenants/<id>/social.json` (`Europe/Berlin`) und die Schalter in `docs/SOCIAL.md`. Es ist keine weitere Zeitregel ergänzt. `CRON_TZ=CET` setzt die genannten Uhrzeiten auf diesen Namen.
 
 ## Ablauf, wenn die Freigabe da ist
 

@@ -15,9 +15,17 @@ CRON_TZ=CET
 # adtec: Health sendet keine Nachricht. Keine Ruhezeit. Alle 5 Minuten.
 */5 * * * * set -a; . /etc/portal-cron/adtec.env; set +a; curl --fail --silent --show-error --max-time 20 --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://adtec.ndasi.com/api/health >> /var/log/portal-cron/adtec-health.log 2>&1
 
+# adtec: Blog und Social. Keine Chat-Nachricht, deshalb keine Ruhezeit. Sendezeiten stehen in social.json.
+*/15 * * * * set -a; . /etc/portal-cron/adtec.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://adtec.ndasi.com/api/jobs/blog >> /var/log/portal-cron/adtec-blog.log 2>&1
+*/15 * * * * set -a; . /etc/portal-cron/adtec.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://adtec.ndasi.com/api/jobs/social >> /var/log/portal-cron/adtec-social.log 2>&1
+
 # nhy: Versand an Endkunden. Dieselbe Ruhezeit, eigenes Geheimnis, eigene Adresse.
 0-29 0 * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/jobs/deliver >> /var/log/portal-cron/nhy-deliver.log 2>&1
 * 7-23 * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/jobs/deliver >> /var/log/portal-cron/nhy-deliver.log 2>&1
 
 # nhy: Health, alle 5 Minuten, auch in der Ruhezeit.
 */5 * * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 20 --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/health >> /var/log/portal-cron/nhy-health.log 2>&1
+
+# nhy: Blog und Social. Keine Chat-Nachricht, deshalb keine Ruhezeit. Eigenes Geheimnis, eigene Adresse.
+*/15 * * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/jobs/blog >> /var/log/portal-cron/nhy-blog.log 2>&1
+*/15 * * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/jobs/social >> /var/log/portal-cron/nhy-social.log 2>&1

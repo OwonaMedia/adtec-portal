@@ -8,7 +8,7 @@ Dashboard, Aufgaben, Genehmigungen, Budget, Risiken, Bautagebuch, Dokumente, Nac
 
 ## Was zum Mandanten gehört
 
-`tenants/<id>/config.json`: Anzeigename, Firma, Domain, Farben, aktive Module, Rollen-Overrides, öffentlicher Telegram-Nutzername, Messenger-Variablenname, alle abweichenden Texte auf Englisch und Französisch. Französisch steht als fertiger Satz in der Datei. Ein Name, der mit einem Konsonanten beginnt, darf nicht per Ersetzung hinter `qu'` oder `d'` geraten; der Lader lehnt das ab.
+`tenants/<id>/config.json`: Anzeigename, Firma, Domain, Farben, aktive Module, Rollen-Overrides, öffentlicher Telegram-Nutzername, Messenger-Variablenname, alle abweichenden Texte auf Englisch und Französisch. `tenants/<id>/social.json`: Plattformen, Sprachen, Ton, Hashtags, Kategorien, Link-Regel, Autoren, KI-Hinweis und Sendezeiten. Auch dort keine Telefonnummern, keine E-Mail-Adressen und keine Token, nur Variablennamen. Französisch steht als fertiger Satz in der Datei. Ein Name, der mit einem Konsonanten beginnt, darf nicht per Ersetzung hinter `qu'` oder `d'` geraten; der Lader lehnt das ab.
 
 `tenants/<id>/public/`: Logo, CSS, Landing, Blog, Impressum, Robots, Sitemap. `scripts/prepare-tenant.mjs` kopiert das nach `public/` und löscht vorher die Kopie des vorigen Mandanten. Die Datenschutzseiten `public/privacy.html` und `public/privacy-fr.html` sind gemeinsam und bleiben Platzhalter. Impressum und Datenschutz sind Entwürfe mit sichtbaren Platzhaltern. Hier werden keine Rechtstexte ergänzt. Kontaktangaben aus der bestehenden Website liegen nur in diesen HTML-Dateien, nicht in `config.json` und nicht in Seeds.
 
@@ -34,9 +34,9 @@ Danach schreibt `tenant_seeds` den Namen `<id>/<datei>`. Eine geänderte Seed-Da
 
 ## Cron
 
-`vercel.json` enthält keinen Zeitplan. Entscheidung: keine Vercel-Crons und kein Vercel Pro. Der Versand und der Health-Check werden von cron auf dem Contabo-Server aufgerufen. Anleitung und Beispiel: `docs/CRON-CONTABO.md`, `ops/contabo/crontab.example`. Am Server wird nichts eingerichtet, solange Firmin das nicht freigibt.
+`vercel.json` enthält keinen Zeitplan. Entscheidung: keine Vercel-Crons und kein Vercel Pro. Der Versand, der Health-Check, der Blog-Job und der Social-Job werden von cron auf dem Contabo-Server aufgerufen. Anleitung und Beispiel: `docs/CRON-CONTABO.md`, `ops/contabo/crontab.example`. Am Server wird nichts eingerichtet, solange Firmin das nicht freigibt. Social-Schalter und Variablennamen: `docs/SOCIAL.md`.
 
-`/api/jobs/deliver` (GET und POST) und `/api/health` (GET) sind von außen erreichbar. Beide verlangen `Authorization: Bearer` mit `CRON_SECRET` aus der Umgebung dieses Mandanten. Der Vergleich hasht beide Seiten und ist zeitkonstant. Fehlt die Variable, antwortet der Versand mit 503 und sendet nichts. Ein falscher Header ergibt 401.
+`/api/jobs/deliver`, `/api/jobs/blog`, `/api/jobs/social` (GET und POST) und `/api/health` (GET) sind von außen erreichbar. Alle verlangen `Authorization: Bearer` mit `CRON_SECRET` aus der Umgebung dieses Mandanten. Der Vergleich hasht beide Seiten und ist zeitkonstant. Fehlt die Variable, antworten die Jobs mit 503 und senden nichts. Ein falscher Header ergibt 401.
 
 Der Health-Check nennt nur Zähler zum Versandstau, keine Personendaten. Öffentlich ist er trotzdem nicht: jeder Aufruf liest die Datenbank. Dieselbe Absicherung wie beim Versand verhindert das. Die Ruhezeit 00:30–07:00 CET gilt nur für den Versand, weil der Nachrichten an Endkunden schickt. Der Health-Check sendet keine Nachricht und hat diese Pause nicht.
 

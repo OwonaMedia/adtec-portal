@@ -40,8 +40,14 @@ const MENU_CSS = `
 
 export default function Shell({
   user, active, children,
-}: { user: User; active: ModuleKey | "messages" | "guide" | "chat" | "account"; children: React.ReactNode }) {
+}: { user: User; active: ModuleKey | "messages" | "guide" | "chat" | "account" | "content"; children: React.ReactNode }) {
   const t = translator(user.lang);
+  const back = active === "messages" ? "/messages"
+    : active === "guide" ? "/guide"
+    : active === "chat" ? "/chat"
+    : active === "account" ? "/account"
+    : active === "content" ? "/content"
+    : HREF[active];
   return (
     <>
       <style>{MENU_CSS}</style>
@@ -49,7 +55,7 @@ export default function Shell({
         <div className="row">
           <strong>{t("appName")}</strong>
           <div className="row">
-            <LangSwitch lang={user.lang} back={active === "messages" ? "/messages" : active === "guide" ? "/guide" : active === "chat" ? "/chat" : active === "account" ? "/account" : HREF[active]} />
+            <LangSwitch lang={user.lang} back={back} />
             <form action={logout}><button className="secondary">{t("signOut")}</button></form>
           </div>
         </div>
@@ -61,6 +67,11 @@ export default function Shell({
                 {t(`nav_${m}` as Key)}
               </Link>
             ))}
+            {["owner", "director", "marketer"].includes(user.role) && (
+              <Link href="/content" aria-current={active === "content" ? "page" : undefined} className={active === "content" ? "on" : ""}>
+                {user.lang === "fr" ? "Contenus" : "Content"}
+              </Link>
+            )}
             {user.role !== "client" && (
               <Link href="/messages" aria-current={active === "messages" ? "page" : undefined} className={active === "messages" ? "on" : ""}>
                 Messages<Unread userId={user.id} role={user.role} />

@@ -1,0 +1,82 @@
+import { db } from "./db";
+
+export type BlogRow = {
+  id: string;
+  slug: string;
+  lang: string;
+  title: string;
+  excerpt: string | null;
+  bodyHtml: string;
+  coverImageUrl: string | null;
+  publishedAt: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  authorName: string;
+  authorUrl: string | null;
+  authorRole: string | null;
+  categoryEn: string | null;
+  categoryFr: string | null;
+};
+
+export function pickLang(value: string | undefined): "en" | "fr" {
+  return value === "fr" ? "fr" : "en";
+}
+
+export function hasDatabase(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean((env.DATABASE_URL ?? "").trim());
+}
+
+function iso(value: unknown): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function mapRow(row: Record<string, unknown>, withBody: boolean): BlogRow {
+  return {
+    id: String(row.id ?? ""),
+    slug: String(row.slug),
+    lang: String(row.lang),
+    title: String(row.title),
+    excerpt: row.excerpt ? String(row.excerpt) : null,
+    bodyHtml: withBody ? String(row.body_html ?? "") : "",
+    coverImageUrl: row.cover_image_url ? String(row.cover_image_url) : null,
+    publishedAt: iso(row.published_at),
+    seoTitle: row.seo_title ? String(row.seo_title) : null,
+    seoDescription: row.seo_description ? String(row.seo_description) : null,
+    authorName: String(row.author_name),
+    authorUrl: row.author_url ? String(row.author_url) : null,
+    authorRole: row.author_role ? String(row.author_role) : null,
+    categoryEn: row.category_en ? String(row.category_en) : null,
+    categoryFr: row.category_fr ? String(row.category_fr) : null,
+  };
+}
+
+export async function listPublished(): Promise<BlogRow[]> {
+  if (!hasDatabase()) return [];
+  const rows = await db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.cover_image_url, p.published_at,
+      p.seo_title, p.seo_description, p.author_name, p.author_url, p.author_role,
+      c.name_en as category_en, c.name_fr as category_fr
+    from blog_posts p
+    left join blog_categories c on c.id = p.category_id
+    where p.status = 'published'
+    order by p.published_at desc nulls last
+    limit 60`;
+  return rows.map((row) => mapRow(row, false));
+}
+
+export async function postsBySlug(slug: string): Promise<BlogRow[]> {
+  if (!hasDatabase() || !/^[a-z0-9-]{1,80}$/.test(slug)) return [];
+  const rows = await db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.body_html, p.cover_image_url, p.published_at,
+      p.seo_title, p.seo_description, p.author_name, p.author_url, p.author_role,
+      c.name_en as category_en, c.name_fr as category_fr
+    from blog_posts p
+    left join blog_categories c on c.id = p.category_id
+    where p.slug = ${slug} and p.status = 'published'`;
+  return rows.map((row) => mapRow(row, true));
+}
+
+export function choosePost(rows: BlogRow[], lang: "en" | "fr"): BlogRow | null {
+  return rows.find((row) => row.lang === lang) ?? rows[0] ?? null;
+}
