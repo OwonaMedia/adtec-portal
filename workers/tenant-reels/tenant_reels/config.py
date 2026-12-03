@@ -53,6 +53,14 @@ class Config:
     music_url: str = "http://127.0.0.1:8001"
     music_token: str = field(default="", repr=False)
     music_genre: str = "afrobeats"
+    music_lock_genre: bool = False
+    music_timeout: int = 180
+    music_recent_n: int = 10
+    music_history_path: str = ""
+    music_ignore_busy: bool = False
+    duck_db: float = 12.0
+    voice_over_bed_lu: float = 1.0
+    voice_lead_s: float = 0.4
     allow_synth_music: Optional[bool] = None
     ndasi_python: str = "/opt/ndasi-content/.venv/bin/python"
     ndasi_src: str = "/opt/ndasi-content/python"
@@ -111,6 +119,14 @@ class Config:
             music_url=g("TR_MUSIC_URL", "http://127.0.0.1:8001").rstrip("/"),
             music_token=g("MCP_API_TOKEN"),
             music_genre=g("TR_MUSIC_GENRE", "afrobeats"),
+            music_lock_genre=truthy(e.get("TR_MUSIC_LOCK_GENRE"), False),
+            music_timeout=int(g("TR_MUSIC_TIMEOUT", "180") or 180),
+            music_recent_n=int(g("TR_MUSIC_RECENT_N", "10") or 10),
+            music_history_path=g("TR_MUSIC_HISTORY"),
+            music_ignore_busy=truthy(e.get("TR_MUSIC_IGNORE_BUSY"), False),
+            duck_db=float(g("TR_DUCK_DB", "12") or 12),
+            voice_over_bed_lu=float(g("TR_VOICE_OVER_BED_LU", "1") or 1),
+            voice_lead_s=float(g("TR_VOICE_LEAD_S", "0.4") or 0.4),
             allow_synth_music=(truthy(e.get("TR_ALLOW_SYNTH_MUSIC")) if g("TR_ALLOW_SYNTH_MUSIC") else None),
             ndasi_python=g("TR_NDASI_PYTHON", "/opt/ndasi-content/.venv/bin/python"),
             ndasi_src=g("TR_NDASI_SRC", "/opt/ndasi-content/python"),

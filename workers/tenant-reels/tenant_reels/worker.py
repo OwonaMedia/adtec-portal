@@ -44,13 +44,20 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             if vd > 43.5:
                 raise RuntimeError(f"VOICE_TOO_LONG {vd:.1f}s (script must fit 45 s)")
             total = max(total, min(45, int(vd + 2.5) + 1))
-        mus, msrc = music.make_music(cfg, wd / "music.wav", total + 2, int(hashlib.sha256(jid.encode()).hexdigest()[:6], 16))
+        mres = music.make_music(cfg, wd / "music.wav", total + 2, job=job, salt=jid)
+        mus, msrc = mres.path, mres.source
         if wav:
             mixed = wd / "mix.wav"
-            subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(wav), "-i", str(mus), "-filter_complex",
-                            "[0:a]adelay=400|400,apad[v];[1:a]volume=0.22[m];[v][m]amix=inputs=2:duration=longest:normalize=0[o]",
-                            "-map", "[o]", "-t", str(total + 1), "-ar", "48000", str(mixed)],
-                           check=True, capture_output=True, timeout=300)
+            ducked = music.mix_voice_over_bed(
+                mus, wav, mixed, duration=float(total + 1),
+                duck_db=cfg.duck_db, voice_over_lu=cfg.voice_over_bed_lu, lead_s=cfg.voice_lead_s)
+            if not ducked:
+                subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(wav), "-i", str(mus), "-filter_complex",
+                                "[0:a]adelay=400|400,apad[v];[1:a]volume=0.22[m];[v][m]amix=inputs=2:duration=longest:normalize=0[o]",
+                                "-map", "[o]", "-t", str(total + 1), "-ar", "48000", str(mixed)],
+                               check=True, capture_output=True, timeout=300)
+            else:
+                mres.ducked = True
             audio = mixed
         else:
             audio = mus
@@ -84,7 +91,8 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "duration": round(p["duration"], 2), "width": p["width"], "height": p["height"],
             "video_file": str(out), "cover_file": str(cover), "video_url": public_url, "cover_url": cover_url,
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
-            "label_proof": proof, "music_source": msrc, "scenes": mrep, "platform_ids": {}, "error": None,
+            "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
+            "scenes": mrep, "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})
         if not cfg.test_mode:
             pr = pub.publish(cfg, out, caps["default"], public_url, str(job.get("title") or ""), captions=caps)
