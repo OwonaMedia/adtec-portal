@@ -4,7 +4,7 @@ import { tenantIdFrom } from "@/lib/tenant";
 import { currentUser } from "@/lib/session";
 import { redirect } from "next/navigation";
 import Shell from "@/components/Shell";
-import { blockArticle, blockPost, createTopic, retryArticle, retryPost, retryTopic } from "./actions";
+import { blockArticle, blockPost, blockReelPost, createTopic, retryArticle, retryPost, retryReelPost, retryTopic } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ const COPY = {
     blog: "Blog", social: "Social posts", status: "Status", author: "Author", when: "Time", reasons: "Gate",
     block: "Block", retry: "Retry", none: "No entries.", ok: "Done.", err: "Not saved: ",
     reopen: "Queue again", unpublish: "Unpublish",
+    reels: "Reels", posts: "Posts", voice: "Voice", preview: "Preview",
   },
   fr: {
     h: "Contenus", lead: "Les textes générés passent un contrôle qui refuse en cas de doute, puis peuvent être publiés automatiquement. Cette page n'envoie rien toute seule.",
@@ -24,6 +25,7 @@ const COPY = {
     blog: "Blog", social: "Publications", status: "Statut", author: "Auteur", when: "Heure", reasons: "Contrôle",
     block: "Bloquer", retry: "Réessayer", none: "Aucune entrée.", ok: "Fait.", err: "Non enregistré : ",
     reopen: "Remettre en file", unpublish: "Retirer",
+    reels: "Reels", posts: "Textes", voice: "Voix", preview: "Aperçu",
   },
 } as const;
 
@@ -45,14 +47,36 @@ const REASONS: Record<string, { en: string; fr: string }> = {
   duplicate: { en: "duplicate", fr: "doublon" },
   title: { en: "title too long", fr: "titre trop long" },
   blocked: { en: "blocked by an admin", fr: "bloqué par un admin" },
+  shorts: { en: "missing #shorts", fr: "hashtag shorts manquant" },
+  "link-in-bio": { en: "link in bio missing", fr: "lien en bio manquant" },
+  link: { en: "article link missing", fr: "lien vers l'article manquant" },
+  script: { en: "spoken line", fr: "phrase parlée" },
+  voice: { en: "voice rule", fr: "règle de voix" },
 };
+
+function reasonLabel(code: string, lang: "en" | "fr"): string {
+  const [prefix, rest] = code.includes(":") ? code.split(":", 2) : ["", code];
+  const label = REASONS[rest]?.[lang] ?? rest;
+  return prefix ? `${prefix}: ${label}` : label;
+}
 
 function reasons(value: unknown, lang: "en" | "fr"): string {
   if (!value || typeof value !== "object") return "";
   const row = value as { ok?: boolean; reasons?: unknown };
   if (row.ok) return lang === "fr" ? "passé" : "passed";
   if (!Array.isArray(row.reasons)) return "";
-  return row.reasons.map((code) => REASONS[String(code)]?.[lang] ?? String(code)).join(", ");
+  return row.reasons.map((code) => reasonLabel(String(code), lang)).join(", ");
+}
+
+function httpsMedia(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
 }
 
 function when(value: unknown, lang: "en" | "fr"): string {
@@ -64,14 +88,16 @@ function when(value: unknown, lang: "en" | "fr"): string {
   }).format(date);
 }
 
-export default async function ContentPage({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+export default async function ContentPage({ searchParams }: { searchParams: Promise<{ m?: string; tab?: string }> }) {
   const user = await currentUser();
   if (!user) redirect("/login");
   if (!VIEW.has(user.role)) redirect("/dashboard");
   const lang = user.lang === "en" ? "en" : "fr";
   const copy = COPY[lang];
   const owner = user.role === "owner";
-  const message = (await searchParams).m ?? "";
+  const query = await searchParams;
+  const message = query.m ?? "";
+  const tab = query.tab === "reels" ? "reels" : "posts";
   const cfg = loadSocialConfig(tenantIdFrom());
   const sql = db();
   const topics = await sql`select id, title, category_slug, status, note, created_at from content_topics order by created_at desc limit 20`;
@@ -80,14 +106,58 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const social = await sql`select id, platform, lang, status, author_name, author_role, left(caption, 240) as caption,
       gate_result, error, scheduled_at, published_at, created_at
     from social_posts order by created_at desc limit 80`;
-  const done = ["saved", "blocked", "gated", "rejected", "draft", "published"].includes(message);
+  const reels = await sql`select id, lang, status, author_name, author_role, voice_mode, script, video_url, cover_url,
+      gate_result, error, scheduled_at, published_at, created_at
+    from reels order by created_at desc limit 40`;
+  const done = ["saved", "blocked", "gated", "rejected", "draft", "published", "planned"].includes(message);
 
   return (
     <Shell user={user} active="content">
       <h1>{copy.h}</h1>
       <p className="muted">{copy.lead}</p>
+      <p className="inline">
+        <a href="/content">{copy.posts}</a>
+        <a href="/content?tab=reels">{copy.reels}</a>
+      </p>
       {message ? <p className={done ? "muted" : "error"} role="status">{done ? copy.ok : `${copy.err}${message}`}</p> : null}
 
+      {tab === "reels" ? (
+        <>
+          <h2>{copy.reels}</h2>
+          {reels.length === 0 ? <p className="muted">{copy.none}</p> : (
+            <table>
+              <thead><tr><th>{copy.status}</th><th>{copy.author}</th><th>{copy.voice}</th><th>{copy.preview}</th><th>{copy.reasons}</th><th></th></tr></thead>
+              <tbody>
+                {reels.map((reel) => {
+                  const video = httpsMedia(reel.video_url);
+                  const cover = httpsMedia(reel.cover_url);
+                  return (
+                    <tr key={reel.id}>
+                      <td>{reel.lang} · {reel.status}<div className="muted small">{reel.error ? String(reel.error) : when(reel.scheduled_at || reel.published_at || reel.created_at, lang)}</div></td>
+                      <td>{reel.author_name}{reel.author_role ? <div className="muted small">{reel.author_role}</div> : null}</td>
+                      <td>{reel.voice_mode}<div className="muted small">{reel.script}</div></td>
+                      <td>{video ? <video className="reel-preview" controls preload="none" src={video} poster={cover ?? undefined} /> : null}</td>
+                      <td>{reasons(reel.gate_result, lang)}</td>
+                      <td>{owner && reel.status !== "published" ? (
+                        <div className="inline">
+                          {reel.status !== "blocked" ? (
+                            <form action={blockReelPost}><input type="hidden" name="id" value={reel.id} /><button className="danger" type="submit">{copy.block}</button></form>
+                          ) : null}
+                          {reel.status !== "claimed" ? (
+                            <form action={retryReelPost}><input type="hidden" name="id" value={reel.id} /><button className="secondary" type="submit">{copy.retry}</button></form>
+                          ) : null}
+                        </div>
+                      ) : null}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </>
+      ) : null}
+
+      {tab === "posts" ? <>
       <h2>{copy.topics}</h2>
       {owner ? (
         <form action={createTopic} className="card">
@@ -169,6 +239,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       )}
+      </> : null}
     </Shell>
   );
 }

@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-03 – Reels
+
+- Was: Tabelle `reels`, Planer nach einem veröffentlichten Blogartikel, Stimmregel, Tor für Kurzvideos, Worker-API `GET /api/reels/next` und `POST /api/reels/:id/result`, Reiter unter `/content`, `tenants/<id>/reels.json`. Rendern bleibt auf dem Contabo-Worker.
+- Warum: Kurze Videos sollen dieselben Autoren und dasselbe Tor nutzen, ohne ffmpeg auf Vercel. Ein Stimmklon nur für Salomon Owona auf Englisch.
+- Wo: `migrations/0022_reels.sql`, `lib/reels-voice.ts`, `lib/reels-gate.ts`, `lib/reels-service.ts`, `app/api/reels/`, `docs/REELS.md`.
+- Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst. Kein Crontab-Eintrag für das Rendern.
+- Freigabe: Keine. `REELS_ENABLED` bleibt aus, `REELS_TEST_MODE` an. Der Hinweis trägt `TODO_OWNER_REVIEW`.
+- Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/3
+
 ## 2026-12-03 – Blog und Social
 
 - Was: Öffentlicher Blog (`/blog`, `/blog/[slug]`, RSS, Sitemap, JSON-LD, hreflang), Themen, Qualitäts-Tor, Adapter für Facebook, Instagram, YouTube, LinkedIn, TikTok und Pinterest, Jobs `/api/jobs/blog` und `/api/jobs/social`, Übersicht `/content`. Autoren rotieren zwischen der Liste in `social.json`. Versand standardmäßig aus, Testmodus standardmäßig an.

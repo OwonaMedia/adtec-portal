@@ -12,6 +12,7 @@ Die Adressen sind aus dem Internet erreichbar. Der Aufruf braucht den Header `Au
 - `GET /api/health` liest nur Zähler: Datenbank erreichbar, Zahl und Alter wartender Nachrichten, unbeantwortete Zustellungen. Keine Namen, keine Telefonnummern, keine Nachrichtentexte.
 - `POST` oder `GET /api/jobs/blog` erzeugt aus dem nächsten offenen Thema einen Blogartikel und die Social-Texte. Ohne Modellanbieter tut der Job nichts und antwortet mit 200.
 - `POST` oder `GET /api/jobs/social` prüft die Warteschlange und versendet fällige Beiträge. `SOCIAL_TEST_MODE` ist standardmäßig an: dann wird nichts nach außen geschickt. Siehe `docs/SOCIAL.md`.
+- `GET /api/reels/next` und `POST /api/reels/:id/result` gehören dem Reel-Worker auf diesem Server. Er rendert mit ffmpeg und ruft die API selbst. Das Portal rendert nicht, und das Crontab-Beispiel hat dafür keine Zeile. `REELS_ENABLED` ist standardmäßig aus, `REELS_TEST_MODE` standardmäßig an. Siehe `docs/REELS.md`. Dasselbe `CRON_SECRET`. Fehlt es, antworten auch diese Pfade mit 503.
 
 `CRON_SECRET` ist eine Umgebungsvariable je Mandant (eigenes Vercel-Projekt, eigener Wert). Sie steht nicht im Repo. Fehlt sie, antworten `/api/jobs/deliver`, `/api/jobs/blog` und `/api/jobs/social` mit 503 und senden nichts. Ein falscher oder fehlender Header antwortet mit 401. Der Vergleich hasht beide Seiten und nutzt einen zeitkonstanten Vergleich, damit die Länge des Geheimnisses nicht aus der Laufzeit folgt.
 

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { audit, currentUser } from "@/lib/session";
+import { blockReel, retryReel } from "@/lib/reels-service";
 import {
   addTopic, blockSocialPost, republishBlog, reopenTopic, retrySocialPost, unpublishBlog,
 } from "@/lib/social-service";
@@ -13,8 +14,9 @@ async function editor() {
   return user;
 }
 
-function back(code: string): never {
-  redirect(`/content?m=${encodeURIComponent(code)}`);
+function back(code: string, tab?: string): never {
+  const query = tab ? `tab=${tab}&m=` : "m=";
+  redirect(`/content?${query}${encodeURIComponent(code)}`);
 }
 
 export async function createTopic(form: FormData) {
@@ -57,6 +59,22 @@ export async function blockArticle(form: FormData) {
   const code = await unpublishBlog(id);
   if (code === "draft") await audit(user.id, "blog_unpublished", id);
   back(code);
+}
+
+export async function blockReelPost(form: FormData) {
+  const user = await editor();
+  const id = String(form.get("id") ?? "");
+  const code = await blockReel(id);
+  if (code === "blocked") await audit(user.id, "reel_blocked", id);
+  back(code, "reels");
+}
+
+export async function retryReelPost(form: FormData) {
+  const user = await editor();
+  const id = String(form.get("id") ?? "");
+  const code = await retryReel(id);
+  if (code === "planned" || code === "gated" || code === "rejected") await audit(user.id, "reel_retry", id);
+  back(code, "reels");
 }
 
 export async function retryArticle(form: FormData) {

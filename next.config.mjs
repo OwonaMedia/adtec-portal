@@ -16,7 +16,7 @@ const secure = [
   {
     key: "Content-Security-Policy",
     // Next.js braucht Inline-Skripte fuer Hydration; kein Fremd-Code, keine Einbettung.
-    value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    value: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   },
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
 ];

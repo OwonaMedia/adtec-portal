@@ -6,6 +6,7 @@ import { renderMarkdown, slugify } from "./markdown";
 import { loadSocialConfig, type SocialConfig } from "./social-config";
 import { publishPost } from "./social-adapters";
 import { isSocialLang, PLATFORMS, type SocialLang } from "./social-env";
+import { attachReels } from "./reels-service";
 import { upcomingSlots } from "./slots";
 import { db } from "./db";
 import { loadTenant, tenantIdFrom } from "./tenant";
@@ -82,6 +83,10 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       const lastBlog = await tx`select author_name from blog_posts order by created_at desc limit 1`;
       const blogAuthor = nextAuthor(cfg.authors, (lastBlog[0]?.author_name as string | undefined) ?? null);
       const blogIds: Partial<Record<SocialLang, string>> = {};
+      const publishedReels: {
+        id: string; lang: SocialLang; title: string; slug: string;
+        authorName: string; authorUrl: string | null; authorRole: string | null;
+      }[] = [];
       const hosts = hostsFromSite(brand.siteUrl);
       for (const lang of cfg.languages) {
         const post = draft.blog[lang];
@@ -101,6 +106,17 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
           ${blogAuthor.name}, ${blogAuthor.url}, ${blogAuthor.role}, ${topic.id}
         ) returning id`;
         blogIds[lang] = inserted[0].id as string;
+        if (gate.ok) {
+          publishedReels.push({
+            id: inserted[0].id as string,
+            lang,
+            title: post.title,
+            slug,
+            authorName: blogAuthor.name,
+            authorUrl: blogAuthor.url,
+            authorRole: blogAuthor.role,
+          });
+        }
       }
       const lastSocial = await tx`select author_name from social_posts order by created_at desc limit 1`;
       let lastName = (lastSocial[0]?.author_name as string | undefined) ?? null;
@@ -122,6 +138,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
           slotIndex += 1;
         }
       }
+      await attachReels(tx, env, publishedReels);
       await tx`update content_topics set status = 'generated', note = null where id = ${topic.id}`;
     });
     return { ok: true, generated: 1, llm: "ready", images: image ? "stored" : imagesConfigured(env) ? "failed" : "not_configured" };
@@ -270,7 +287,7 @@ export async function republishBlog(id: string, env: NodeJS.ProcessEnv = process
   if (!UUID.test(id)) return "id";
   const cfg = loadSocialConfig(tenantIdFrom(env));
   const brand = loadTenant(tenantIdFrom(env));
-  const rows = await db()`select id, lang, title, body_md, status from blog_posts where id = ${id}`;
+  const rows = await db()`select id, lang, title, slug, body_md, status, author_name, author_url, author_role from blog_posts where id = ${id}`;
   if (!rows.length) return "missing";
   const lang = String(rows[0].lang);
   const body = withNotice(String(rows[0].body_md), isSocialLang(lang) ? cfg.aiNotice[lang] : "");
@@ -288,6 +305,17 @@ export async function republishBlog(id: string, env: NodeJS.ProcessEnv = process
   }
   await db()`update blog_posts set status = 'published', published_at = coalesce(published_at, now()), body_md = ${body}, body_html = ${renderMarkdown(body)},
     gate_result = ${asJson(db(), gate)}, updated_at = now() where id = ${id}`;
+  if (lang === "en" || lang === "fr") {
+    await attachReels(db(), env, [{
+      id,
+      lang,
+      title: String(rows[0].title),
+      slug: String(rows[0].slug),
+      authorName: String(rows[0].author_name),
+      authorUrl: (rows[0].author_url as string | null) ?? null,
+      authorRole: (rows[0].author_role as string | null) ?? null,
+    }]);
+  }
   return "published";
 }
 
