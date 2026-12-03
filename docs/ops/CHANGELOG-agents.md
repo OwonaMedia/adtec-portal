@@ -8,6 +8,8 @@
 - Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst.
 - Freigabe: Keine.
 - Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/10
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/10
 
 ## 2026-12-03 – Themen aus der eigenen Website
 
