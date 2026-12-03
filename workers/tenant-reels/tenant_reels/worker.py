@@ -54,6 +54,8 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             audio = mixed
         else:
             audio = mus
+        credit = voices.credit_line(vstatus, cfg.piper_model_fr if not decision.is_clone else "")
+        caps = voices.credited_captions(job, credit)
         kind = label_kind(decision, voice_used=bool(wav))
         label = label_text(kind, lang)
         endcard = f"{cfg.brand_name}\n{cfg.site_url}".strip()
@@ -82,9 +84,10 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "duration": round(p["duration"], 2), "width": p["width"], "height": p["height"],
             "video_file": str(out), "cover_file": str(cover), "video_url": public_url, "cover_url": cover_url,
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
-            "label_proof": proof, "music_source": msrc, "scenes": mrep, "platform_ids": {}, "error": None})
+            "label_proof": proof, "music_source": msrc, "scenes": mrep, "platform_ids": {}, "error": None,
+            "voice_credit": credit, "captions": caps})
         if not cfg.test_mode:
-            pr = pub.publish(cfg, out, str(job.get("caption") or job.get("title") or ""), public_url, str(job.get("title") or ""))
+            pr = pub.publish(cfg, out, caps["default"], public_url, str(job.get("title") or ""), captions=caps)
             result["platform_ids"] = pr.get("platform_ids", {})
             result["status"] = "posted" if result["platform_ids"] else "rendered"
     except pub.PublishBlocked as e:
@@ -155,6 +158,10 @@ def portal_payload(res: Dict[str, Any], effective_live: bool) -> Dict[str, Any]:
         if status == "published" and res.get("platform_ids"):
             out["externalIds"] = {k.replace("_id", ""): v for k, v in res["platform_ids"].items()
                                   if k.replace("_id", "") in ("facebook", "instagram", "youtube", "tiktok")}
+        if res.get("voice_credit"):
+            out["voiceCredit"] = res["voice_credit"]
+            caps = res.get("captions") or {}
+            out["captions"] = {k: caps[k] for k in ("facebook", "instagram", "youtube", "tiktok") if k in caps}
     else:
         out["error"] = str(res.get("error") or "unknown error")[:500]
     return out

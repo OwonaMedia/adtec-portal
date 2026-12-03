@@ -1,5 +1,8 @@
 # Changelog: workers/tenant-reels
 
+## 0.1.5 (2026-12-03)
+- French Piper voice `fr_FR-mls-medium` (CC BY 4.0, trained from scratch on OpenSLR 94 / MLS): when this voice speaks, every platform caption and the portal result (`voiceCredit`, `captions`) get the credit line `Voix : Piper fr_FR-mls (MLS, CC BY 4.0)`. `TR_PIPER_SPEAKER_FR` (default 0) is passed to Piper.
+
 ## 0.1.4 (2026-12-03)
 - Piper: `TR_PIPER_BIN` (venv binary). A public-domain English voice can be configured with `TR_PIPER_MODEL_EN`. No official French Piper voice is CC0/public-domain for the full training chain; `TR_PIPER_MODEL_FR` stays empty until one is approved.
 

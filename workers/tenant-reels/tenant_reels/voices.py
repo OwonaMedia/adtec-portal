@@ -68,11 +68,44 @@ def _piper(cfg: Config, text: str, dest: Path, lang: str) -> Tuple[Optional[Path
     model = cfg.piper_model_fr if lang == "fr" else cfg.piper_model_en
     if not model or not Path(model).is_file():
         return None, "piper_model_missing"
+    speaker = cfg.piper_speaker_fr if lang == "fr" else cfg.piper_speaker_en
+    cmd = [cfg.piper_bin or "piper", "-m", model, "-s", str(int(speaker)), "-f", str(dest)]
     try:
-        r = subprocess.run([cfg.piper_bin or "piper", "-m", model, "-f", str(dest)], input=text, capture_output=True, text=True, timeout=240)
-        return (dest, "ok piper") if r.returncode == 0 and dest.is_file() and dest.stat().st_size > 2000 else (None, "piper_failed")
+        r = subprocess.run(cmd, input=text, capture_output=True, text=True, timeout=240)
+        tag = Path(model).stem
+        return (dest, f"ok piper {tag} speaker={int(speaker)}") if r.returncode == 0 and dest.is_file() and dest.stat().st_size > 2000 else (None, "piper_failed")
     except Exception as e:  # noqa: BLE001
         return None, f"piper_error {type(e).__name__}"
+
+
+# CC BY 4.0 attribution required when this model speaks (OpenSLR 94 / MLS).
+MLS_FR_CREDIT = "Voix : Piper fr_FR-mls (MLS, CC BY 4.0)"
+PLATFORMS = ("facebook", "instagram", "youtube", "tiktok")
+
+
+def credit_line(voice_status: str, model_path: str = "") -> str:
+    blob = " ".join((voice_status or "", model_path or "")).lower().replace(chr(92), "/")
+    if "fr_fr-mls" in blob:
+        return MLS_FR_CREDIT
+    return ""
+
+
+def with_credit(text: str, credit: str) -> str:
+    if not credit:
+        return text or ""
+    t = (text or "").rstrip()
+    if credit in t:
+        return t
+    return f"{t}\n\n{credit}" if t else credit
+
+
+def credited_captions(job: dict, credit: str) -> dict:
+    """Per-platform captions plus a default, each ending with the credit when one is required."""
+    src = job.get("captions") if isinstance(job.get("captions"), dict) else {}
+    fallback = str(job.get("caption") or job.get("title") or "")
+    out = {k: with_credit(str(src.get(k) or fallback), credit) for k in PLATFORMS}
+    out["default"] = with_credit(fallback, credit)
+    return out
 
 
 def synthesize(cfg: Config, decision: VoiceDecision, author: str, text: str, dest: Path) -> Tuple[Optional[Path], str]:

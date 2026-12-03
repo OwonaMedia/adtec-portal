@@ -191,3 +191,69 @@ def test_piper_french_missing_even_if_english_model_present(tmp_path, monkeypatc
                            "TR_PIPER_MODEL_EN": str(model), "TR_PIPER_MODEL_FR": ""})
     got, why = voices.synthesize(cfg, decide_voice("Etuge Lovert", "fr"), "Etuge Lovert", "Bonjour", tmp_path / "v.wav")
     assert got is None and "piper_model_missing" in why
+
+
+def test_mls_credit_appended_once_to_all_platforms():
+    from tenant_reels.voices import MLS_FR_CREDIT, credited_captions, credit_line, with_credit
+    assert credit_line("ok piper fr_FR-mls-medium speaker=0") == MLS_FR_CREDIT
+    assert credit_line("", "/opt/tenant-reels/assets/voices/fr_FR-mls-medium/fr_FR-mls-medium.onnx") == MLS_FR_CREDIT
+    assert credit_line("ok piper en_US-ljspeech-medium speaker=0") == ""
+    assert credit_line("ok firmin_en_v3 seed 7") == ""
+    job = {"caption": "Un budget réaliste.", "title": "Budget",
+           "captions": {"facebook": "fb text", "instagram": "ig text", "youtube": "yt text", "tiktok": "tt text"}}
+    caps = credited_captions(job, MLS_FR_CREDIT)
+    for k in ("facebook", "instagram", "youtube", "tiktok", "default"):
+        assert caps[k].endswith(MLS_FR_CREDIT) and caps[k].count(MLS_FR_CREDIT) == 1
+    assert caps["facebook"].startswith("fb text")
+    assert with_credit(caps["facebook"], MLS_FR_CREDIT) == caps["facebook"]  # no duplicate
+
+
+def test_portal_payload_includes_voice_credit_and_captions():
+    from tenant_reels.voices import MLS_FR_CREDIT
+    from tenant_reels.worker import portal_payload
+    caps = {k: f"{k} cap\n\n{MLS_FR_CREDIT}" for k in ("facebook", "instagram", "youtube", "tiktok")}
+    body = portal_payload({"status": "test_rendered", "duration": 40, "video_url": "https://v.test/a.mp4",
+                           "cover_url": "https://v.test/a.jpg", "voice_credit": MLS_FR_CREDIT, "captions": caps}, False)
+    assert body["status"] == "rendered"
+    assert body["voiceCredit"] == MLS_FR_CREDIT
+    assert body["captions"]["youtube"].endswith(MLS_FR_CREDIT)
+    assert set(body["captions"]) == {"facebook", "instagram", "youtube", "tiktok"}
+    none = portal_payload({"status": "test_rendered", "duration": 40, "video_url": "https://v.test/a.mp4",
+                           "cover_url": "https://v.test/a.jpg"}, False)
+    assert "voiceCredit" not in none and "captions" not in none
+
+
+def test_piper_passes_speaker_and_reports_model_stem(tmp_path, monkeypatch):
+    from tenant_reels import voices
+    from tenant_reels.config import Config
+    from tenant_reels.voice_policy import decide_voice
+
+    model = tmp_path / "fr_FR-mls-medium.onnx"
+    model.write_bytes(b"x")
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        (tmp_path / "v.wav").write_bytes(b"0" * 3000)
+        class R:
+            returncode = 0
+        return R()
+
+    monkeypatch.setattr(voices.subprocess, "run", fake_run)
+    cfg = Config.from_env({"TENANT_ID": "adtec", "TR_GENERIC_VOICE_ENGINE": "piper",
+                           "TR_PIPER_MODEL_FR": str(model), "TR_PIPER_BIN": "/opt/x/piper", "TR_PIPER_SPEAKER_FR": "0"})
+    d = decide_voice("Etuge Lovert", "fr")
+    assert d.mode != "clone_salomon"
+    got, why = voices.synthesize(cfg, d, "Etuge Lovert", "Bonjour", tmp_path / "v.wav")
+    assert got and why == "ok piper fr_FR-mls-medium speaker=0"
+    assert seen["cmd"][:6] == ["/opt/x/piper", "-m", str(model), "-s", "0", "-f"]
+
+
+def test_publish_env_uses_per_platform_credited_captions(tmp_path):
+    from tenant_reels.config import Config
+    from tenant_reels.publish import publish_env
+    from tenant_reels.voices import MLS_FR_CREDIT
+    caps = {k: f"{k}\n\n{MLS_FR_CREDIT}" for k in ("facebook", "instagram", "youtube")}
+    env = publish_env(Config.from_env({"TENANT_ID": "adtec"}), tmp_path / "v.mp4", caps["facebook"], "https://v", "Title", captions=caps)
+    assert env["FB_DESCRIPTION"].endswith(MLS_FR_CREDIT) and env["IG_CAPTION"].startswith("instagram")
+    assert env.get("SKIP_YOUTUBE") == "1" or env["YT_DESCRIPTION"].startswith("youtube")
