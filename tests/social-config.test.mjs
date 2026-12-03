@@ -29,7 +29,10 @@ test("beide Social-Dateien laden, mit Rotation und ohne fremden Namen", () => {
     assert.equal(social.aiNotice.en, "Written by AI, assisted by {author}");
     assert.equal(social.aiNotice.fr, "Rédigé par une IA, assisté par {author}");
     assert.equal(social.aiNoticeReview, "approved 2026-12-03");
-    assert.ok(social.authorNote.includes("TODO_OWNER_CONFIRM"));
+    assert.equal(social.authorNote, "confirmed 2026-12-03");
+    assert.equal(social.blogSlot, id === "nhy" ? "08:35" : "07:45");
+    assert.match(social.imageContext, /Cameroon/);
+    assert.equal(social.imageContext.includes("Western suburban"), true);
     assert.equal(social.authors[0].name, "Salomon Owona");
     assert.equal(social.authors[0].url, "https://ndasi.com");
     assert.equal(social.authors[1].name, directors[id]);

@@ -16,6 +16,7 @@ export type BlogRow = {
   authorRole: string | null;
   categoryEn: string | null;
   categoryFr: string | null;
+  videoUrl: string | null;
 };
 
 export function pickLang(value: string | undefined): "en" | "fr" {
@@ -50,6 +51,7 @@ function mapRow(row: Record<string, unknown>, withBody: boolean): BlogRow {
     authorRole: row.author_role ? String(row.author_role) : null,
     categoryEn: row.category_en ? String(row.category_en) : null,
     categoryFr: row.category_fr ? String(row.category_fr) : null,
+    videoUrl: typeof row.video_url === "string" && row.video_url.startsWith("https://") ? row.video_url : null,
   };
 }
 
@@ -57,7 +59,8 @@ export async function listPublished(): Promise<BlogRow[]> {
   if (!hasDatabase()) return [];
   const rows = await db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.cover_image_url, p.published_at,
       p.seo_title, p.seo_description, p.author_name, p.author_url, p.author_role,
-      c.name_en as category_en, c.name_fr as category_fr
+      c.name_en as category_en, c.name_fr as category_fr,
+      null::text as video_url
     from blog_posts p
     left join blog_categories c on c.id = p.category_id
     where p.status = 'published'
@@ -70,9 +73,16 @@ export async function postsBySlug(slug: string): Promise<BlogRow[]> {
   if (!hasDatabase() || !/^[a-z0-9-]{1,80}$/.test(slug)) return [];
   const rows = await db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.body_html, p.cover_image_url, p.published_at,
       p.seo_title, p.seo_description, p.author_name, p.author_url, p.author_role,
-      c.name_en as category_en, c.name_fr as category_fr
+      c.name_en as category_en, c.name_fr as category_fr,
+      r.video_url
     from blog_posts p
     left join blog_categories c on c.id = p.category_id
+    left join lateral (
+      select video_url from reels
+      where blog_post_id = p.id and video_url is not null
+      order by updated_at desc nulls last
+      limit 1
+    ) r on true
     where p.slug = ${slug} and p.status = 'published'`;
   return rows.map((row) => mapRow(row, true));
 }

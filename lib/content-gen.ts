@@ -1,4 +1,5 @@
 import { LIMITS } from "./caption-gate";
+import { frenchElisionBugs } from "./french";
 import type { SocialConfig } from "./social-config";
 import { PLATFORMS, type Platform, type SocialLang } from "./social-env";
 import type { FetchLike } from "./social-adapters";
@@ -33,6 +34,13 @@ export const DRAFT_LIMITS = {
 } as const;
 
 // Schneidet an der letzten Wortgrenze. Kein Auslassungszeichen, damit der Satz nicht abbricht.
+export function withImageContext(subject: string, context: string, max = DRAFT_LIMITS.imagePrompt): string {
+  const scene = context.trim().replace(/\s+/g, " ");
+  const detail = subject.trim().replace(/\s+/g, " ");
+  const joined = [scene, detail].filter(Boolean).join(" ");
+  return trimAtWord(joined, max);
+}
+
 export function trimAtWord(value: string, max: number): string {
   const trimmed = value.trim().replace(/\s+/g, " ");
   if (trimmed.length <= max) return trimmed;
@@ -138,7 +146,32 @@ export function draftFailure(value: unknown, cfg: SocialConfig): string | null {
   return parsed.ok ? null : parsed.reason;
 }
 
-export function generationPrompt(topic: string, brief: string, cfg: SocialConfig, siteUrl: string): string {
+function hasCompany(text: string, companyName: string): boolean {
+  return text.toLowerCase().includes(companyName.trim().toLowerCase());
+}
+
+// Der Firmenname steht als fertiger String im Text. d' oder qu' vor einem Konsonanten bleibt ein Fehler.
+export function brandIssue(draft: GeneratedDraft, companyName: string): string | null {
+  const name = companyName.trim();
+  if (!name) return "brand";
+  const head = name.split(/\s+/)[0] ?? name;
+  for (const lang of ["en", "fr"] as const) {
+    const post = draft.blog[lang];
+    if (!post || !hasCompany(post.bodyMd, name)) return `${lang}.body.brand`;
+    if (!hasCompany(post.excerpt, name)) return `${lang}.excerpt.brand`;
+    if (frenchElisionBugs(head, `${post.bodyMd}\n${post.excerpt}`).length) return `${lang}.elision`;
+  }
+  for (const platform of PLATFORMS) {
+    for (const lang of ["en", "fr"] as const) {
+      const caption = draft.captions[platform]?.[lang] ?? "";
+      if (!hasCompany(caption, name)) return `caption.${platform}.${lang}.brand`;
+      if (frenchElisionBugs(head, caption).length) return `caption.${platform}.${lang}.elision`;
+    }
+  }
+  return null;
+}
+
+export function generationPrompt(topic: string, brief: string, cfg: SocialConfig, siteUrl: string, companyName: string): string {
   const categories = cfg.categories.map((category) => category.slug).join(", ");
   const limits = PLATFORMS.map((platform) => platform === "pinterest"
     ? "pinterest first line is the title (max 100), the rest is the description (max 500, including the AI notice), 20 hashtags"
@@ -158,6 +191,12 @@ export function generationPrompt(topic: string, brief: string, cfg: SocialConfig
     brief ? `Brief: ${brief}` : "",
     `Tone: ${cfg.tone}`,
     `Languages: en and fr.`,
+    companyName
+      ? `Company name, write this exact string naturally in the English and French body, the English and French excerpt, and every caption: ${companyName}. In French use a real sentence. If the name starts with a consonant, write de ${companyName.split(/\s+/)[0]}, never d' or qu' in front of it.`
+      : "",
+    cfg.imageContext
+      ? `imagePrompt must show this setting and nothing that contradicts it: ${cfg.imageContext}`
+      : "",
     `Category slug, one of: ${categories}.`,
     `Hashtags to choose from, do not invent others: ${cfg.hashtags.join(" ")}`,
     `Link policy: ${cfg.linkPolicy}. Own site origin: ${siteUrl}. If the policy is none, include no URL. If own-site, at most one https URL on that origin. If allow, at most one https URL.`,
@@ -181,6 +220,7 @@ export async function completeDraft(
   cfg: SocialConfig,
   env: NodeJS.ProcessEnv,
   fetchImpl: FetchLike = fetch,
+  companyName = "",
 ): Promise<{ draft: GeneratedDraft | null; reason: string | null; calls: number }> {
   let reason: string | null = "empty";
   for (let call = 0; call < 2; call += 1) {
@@ -189,7 +229,12 @@ export async function completeDraft(
       : `${prompt}\nThe previous JSON was invalid (${reason}). Obey the field limits and return one JSON object.`;
     const model = await completeJson(asked, env, fetchImpl);
     const draft = draftFromModel(model, cfg);
-    if (draft) return { draft, reason: null, calls: call + 1 };
+    if (draft) {
+      const brand = companyName ? brandIssue(draft, companyName) : null;
+      if (!brand) return { draft, reason: null, calls: call + 1 };
+      reason = brand;
+      continue;
+    }
     reason = draftFailure(model, cfg) ?? "empty";
   }
   return { draft: null, reason, calls: 2 };

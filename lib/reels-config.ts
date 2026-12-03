@@ -73,7 +73,8 @@ export function loadReelsConfig(id: string, cwd = process.cwd()): ReelsConfig {
   const slotsRaw = raw.postingSlots;
   if (!Array.isArray(slotsRaw)) fail(path, "postingSlots");
   const postingSlots = slotsRaw.map((slot, index) => text(slot, path, `slot ${index}`, 5, 5));
-  if (postingSlots.join(",") !== "07:15,19:00") fail(path, "postingSlots");
+  if (postingSlots.length !== 2 || postingSlots.some((slot) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(slot))) fail(path, "postingSlots");
+  if (new Set(postingSlots).size !== postingSlots.length) fail(path, "postingSlots doppelt");
 
   const length = raw.length;
   if (!length || typeof length !== "object") fail(path, "length");
@@ -119,7 +120,10 @@ export function loadReelsConfig(id: string, cwd = process.cwd()): ReelsConfig {
     fr: { generic: text((fr as Record<string, unknown>).generic, path, "aiNotice.fr.generic", 8, 160) },
   };
   const aiNoticeReview = text(raw.aiNoticeReview, path, "aiNoticeReview", 8, 80);
-  if (!aiNoticeReview.includes("TODO_OWNER_REVIEW")) fail(path, "aiNoticeReview muss TODO_OWNER_REVIEW tragen");
+  const approved = /^approved \d{4}-\d{2}-\d{2}$/.test(aiNoticeReview);
+  if (!approved && !aiNoticeReview.includes("TODO_OWNER_REVIEW")) {
+    fail(path, "aiNoticeReview muss TODO_OWNER_REVIEW oder approved JJJJ-MM-TT tragen");
+  }
 
   const cfg: ReelsConfig = {
     enabled: raw.enabled,

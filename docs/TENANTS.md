@@ -14,7 +14,7 @@ Dashboard, Aufgaben, Genehmigungen, Budget, Risiken, Bautagebuch, Dokumente, Nac
 
 `tenants/<id>/seeds/`: Wissens-Seeds. `tenants/<id>/docs/`: Dossier und Projektkarte.
 
-Beide vorhandenen Mandanten nutzen das Kundennummern-Präfix `ADT`, weil Migration `0016` das als Default gesetzt hat und beide Datenbanken das schon verwenden. Ein anderes Präfix braucht eine neue Migration nur für diese Datenbank; die Konfiguration muss dasselbe Präfix tragen, sonst erkennt der Assistent die Nummer nicht.
+Neue Kundennummern nutzen `customerNoPrefix` aus `config.json`. ADTEC bleibt `ADT`. NHY vergibt ab jetzt `NHY`. Schon vergebene Nummern, auch `ADT-` auf der NHY-Datenbank, bleiben stehen. Der Assistent erkennt das aktuelle Präfix und die Liste `legacyCustomerNoPrefixes`. Die Spalten-Vorgabe aus Migration `0016` wird nicht mehr benutzt, sobald das Konto die Nummer selbst setzt.
 
 ## Neuen Mandanten anlegen
 

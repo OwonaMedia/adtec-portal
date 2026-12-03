@@ -9,7 +9,7 @@
     "pinterest": false
   },
   "timezone": "Europe/Berlin",
-  "postingSlots": ["07:15", "19:00"],
+  "postingSlots": ["10:30", "18:00"],
   "length": { "minSeconds": 30, "maxSeconds": 45 },
   "sceneCount": 5,
   "maxAiStills": 1,
@@ -43,5 +43,5 @@
       "generic": "Voix générée par une IA. Images générées par une IA."
     }
   },
-  "aiNoticeReview": "TODO_OWNER_REVIEW"
+  "aiNoticeReview": "approved 2026-12-03"
 }

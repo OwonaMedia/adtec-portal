@@ -16,13 +16,13 @@ Dieselbe Variable `CRON_SECRET` wie bei `/api/jobs/deliver` schützt die Schnitt
 
 `voice_mode` ist `clone_salomon` nur, wenn der Autor genau `Salomon Owona` ist und die Sprache `en` ist. Jede französische Zeile und jeder andere Autor, auch der Geschäftsführer aus dem Impressum, ist `generic_tts`. Es gibt keinen Klon von Etuge Lovert und keinen von Ronald Akwo Ghong. Die Datenbank lehnt einen verbotenen Klon ab. Die französische Konfiguration hat keinen Klon-Hinweis.
 
-Der gesprochene Satz ist der Aufhänger plus der Markenschluss aus `reels.json`, höchstens 160 Zeichen. Der Hinweis im Text ist Pflicht und trägt `TODO_OWNER_REVIEW`: auf Englisch der Klon-Hinweis nur für Salomon Owona, sonst eine generierte Stimme, in beiden Sprachen der Hinweis auf KI-Bilder.
+Der gesprochene Satz kommt aus dem Artikeltitel und dem Auszug, plus dem Markenschluss aus `reels.json`, höchstens 160 Zeichen. Der Hinweis im Text ist Pflicht. Der Eigentümer hat den Wortlaut am 2026-12-03 freigegeben (`aiNoticeReview`: `approved 2026-12-03`). Der Wortlaut selbst bleibt: auf Englisch der Klon-Hinweis nur für Salomon Owona, sonst eine generierte Stimme, in beiden Sprachen der Hinweis auf KI-Bilder. Die Stimmenregel bleibt: `clone_salomon` nur für Salomon Owona auf Englisch, sonst `generic_tts`.
 
 ## Tor
 
 Instagram und TikTok enthalten `Link in bio` beziehungsweise `Lien en bio` und keine URL. Facebook und YouTube enthalten den kurzen https-Link auf den Artikel. Höchstens fünf Hashtags. YouTube enthält `#shorts`. Preise, Heilversprechen und die gesperrten Wörter aus `social.json` bleiben verboten. Ein Verstoß speichert die Zeile als `rejected`. Der Worker bekommt sie nicht.
 
-Plattformen in `reels.json`: Facebook, Instagram, YouTube und TikTok an. LinkedIn und Pinterest aus. Sendezeiten `07:15` und `19:00` in `Europe/Berlin`. Länge 30 bis 45 Sekunden, fünf Szenen, höchstens ein KI-Standbild, der Rest aus den Stock-Suchen zum Bauen. Abstand 11 Stunden.
+Plattformen in `reels.json`: Facebook, Instagram, YouTube und TikTok an. LinkedIn und Pinterest aus. Sendezeiten in `Europe/Berlin`: ADTEC 10:30 und 18:00, NHY 11:30 und 21:00. Länge 30 bis 45 Sekunden, fünf Szenen, höchstens ein KI-Standbild. Das KI-Standbild übernimmt `imageContext` aus `social.json`. Der Rest kommt aus den Stock-Suchen zum Bauen. Abstand 11 Stunden. Ein veröffentlichter Blogartikel legt eine Reel-Zeile an, wenn `REELS_ENABLED` an ist und `reels.json` `enabled` wahr ist. Die Blogseite zeigt die https-Videodatei, sobald der Worker sie gemeldet hat. YouTube- und TikTok-Beiträge, die noch in der Warteschlange liegen, übernehmen dieselbe Datei.
 
 ## API
 
@@ -79,4 +79,4 @@ Erlaubte Übergänge von `claimed`, `rendered`, `gated` oder `failed`. `publishe
 
 ## Was der Eigentümer noch setzt
 
-`TODO_OWNER_REVIEW` an den Hinweisen. `REELS_ENABLED` bleibt aus und `REELS_TEST_MODE` an, bis ein Probelauf geprüft ist. Der Contabo-Worker wird nicht von diesem Repo installiert. Kein Crontab-Eintrag für das Rendern: der Worker ruft die API selbst mit `CRON_SECRET`.
+Der Hinweiswortlaut ist freigegeben. Die Schalter in der Umgebung bleiben, wie der Code sie vorgibt: `REELS_ENABLED` aus, `REELS_TEST_MODE` an. Produktion je Mandant braucht `REELS_ENABLED=1` und `REELS_TEST_MODE=0`. Dieses Repo ändert diese Vorgaben nicht. Der Contabo-Worker wird nicht von diesem Repo installiert. Kein Crontab-Eintrag für das Rendern: der Worker ruft die API selbst mit `CRON_SECRET`. Die Timer stehen unter `workers/tenant-reels/systemd/slots/`.

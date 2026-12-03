@@ -21,6 +21,7 @@ export type ReelSource = {
   lang: string;
   title: string;
   slug: string;
+  excerpt?: string;
   authorName: string;
   authorUrl: string | null;
   authorRole: string | null;
@@ -85,6 +86,8 @@ export async function attachReels(sql: Sql, env: NodeJS.ProcessEnv, posts: ReelS
       durationMax: cfg.durationMax,
       cta: cfg.cta[lang],
       notices: cfg.notices[lang],
+      articleText: post.excerpt ?? "",
+      imageContext: social.imageContext,
     });
     const slot = composed.status === "planned" ? nextSlot(cursor, cfg.postingSlots, cfg.timezone) : null;
     await sql`insert into reels (
@@ -186,7 +189,7 @@ export async function recordReelResult(id: string, body: unknown, env: NodeJS.Pr
   const parsed = readReelResult(body);
   if (!parsed) return { http: 400, body: { ok: false } };
   const sql = db();
-  const rows = await sql`select id, status from reels where id = ${id}`;
+  const rows = await sql`select id, status, blog_post_id from reels where id = ${id}`;
   if (!rows.length) return { http: 404, body: { ok: false } };
   if (String(rows[0].status) === "published") return { http: 200, body: { ok: true, status: "published", mode } };
   const applied = applyReelResult({ status: String(rows[0].status) }, parsed, mode);
@@ -201,6 +204,12 @@ export async function recordReelResult(id: string, body: unknown, env: NodeJS.Pr
     published_at = case when ${applied.status} = 'published' then coalesce(published_at, now()) else published_at end,
     updated_at = now()
     where id = ${id} and status <> 'published'`;
+  if (applied.videoUrl && rows[0].blog_post_id) {
+    await sql`update social_posts set media_url = ${applied.videoUrl}, updated_at = now()
+      where blog_post_id = ${rows[0].blog_post_id}
+        and platform in ('youtube', 'tiktok')
+        and status in ('queued', 'gated')`;
+  }
   return { http: 200, body: { ok: true, status: applied.status, mode } };
 }
 

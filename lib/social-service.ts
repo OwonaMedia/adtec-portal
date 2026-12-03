@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { nextAuthor } from "./authors";
 import { applyAuthorNotice, hostsFromSite, gateArticle, gateCaption, noticeForAuthor } from "./caption-gate";
-import { completeDraft, generateImage, generationPrompt, imagesConfigured, llmConfigured } from "./content-gen";
+import { completeDraft, generateImage, generationPrompt, imagesConfigured, llmConfigured, withImageContext } from "./content-gen";
 import { renderMarkdown, slugify } from "./markdown";
 import { loadSocialConfig, type SocialConfig } from "./social-config";
 import { publishPost } from "./social-adapters";
@@ -15,7 +15,7 @@ import { db } from "./db";
 import { loadTenant, tenantIdFrom } from "./tenant";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SAFE_IMAGE = "Realistic photo of a house under construction in daylight, no text, no logos, no people";
+const SAFE_IMAGE = "Daylight construction still, no text, no logos";
 
 export function hasDatabase(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean((env.DATABASE_URL ?? "").trim());
@@ -25,9 +25,9 @@ function asJson(sql: postgres.Sql | postgres.TransactionSql, value: unknown) {
   return sql.json(value as postgres.JSONValue);
 }
 
-function safeImagePrompt(prompt: string): string {
-  if (/\b(?:price|prices|prix|cure|heal|healing|medical|\$|€)\b/i.test(prompt)) return SAFE_IMAGE;
-  return prompt;
+function safeImagePrompt(prompt: string, context: string): string {
+  const base = /\b(?:price|prices|prix|cure|heal|healing|medical|\$|€)\b/i.test(prompt) ? SAFE_IMAGE : prompt;
+  return withImageContext(base, context);
 }
 
 async function syncAccounts(sql: postgres.Sql | postgres.TransactionSql, cfg: SocialConfig) {
@@ -77,8 +77,8 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
   const topic = topics[0];
   const categoryHint = cfg.categories.some((category) => category.slug === topic.category_slug) ? String(topic.category_slug) : "";
   try {
-    const prompt = generationPrompt(String(topic.title), String(topic.brief ?? ""), cfg, brand.siteUrl);
-    const result = await completeDraft(prompt, cfg, env);
+    const prompt = generationPrompt(String(topic.title), String(topic.brief ?? ""), cfg, brand.siteUrl, brand.legalName);
+    const result = await completeDraft(prompt, cfg, env, fetch, brand.legalName);
     const draft = result.draft;
     if (!draft) {
       console.error(redactSecrets(`blog draft invalid: ${result.reason ?? "format"}`));
@@ -86,7 +86,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       return { ok: true, generated: 0, llm: "invalid" };
     }
     if (categoryHint) draft.categorySlug = categoryHint;
-    const image = imagesConfigured(env) ? await generateImage(safeImagePrompt(draft.imagePrompt), env) : null;
+    const image = imagesConfigured(env) ? await generateImage(safeImagePrompt(draft.imagePrompt, cfg.imageContext), env) : null;
     await sql.begin(async (tx) => {
       let cover: string | null = null;
       if (image) {
@@ -103,7 +103,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       const blogAuthor = nextAuthor(cfg.authors, (lastBlog[0]?.author_name as string | undefined) ?? null);
       const blogIds: Partial<Record<SocialLang, string>> = {};
       const publishedReels: {
-        id: string; lang: SocialLang; title: string; slug: string;
+        id: string; lang: SocialLang; title: string; slug: string; excerpt: string;
         authorName: string; authorUrl: string | null; authorRole: string | null;
       }[] = [];
       const hosts = hostsFromSite(brand.siteUrl);
@@ -132,6 +132,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
             lang,
             title: post.title,
             slug,
+            excerpt: post.excerpt,
             authorName: blogAuthor.name,
             authorUrl: blogAuthor.url,
             authorRole: blogAuthor.role,
@@ -309,7 +310,7 @@ export async function republishBlog(id: string, env: NodeJS.ProcessEnv = process
   if (!UUID.test(id)) return "id";
   const cfg = loadSocialConfig(tenantIdFrom(env));
   const brand = loadTenant(tenantIdFrom(env));
-  const rows = await db()`select id, lang, title, slug, body_md, status, author_name, author_url, author_role from blog_posts where id = ${id}`;
+  const rows = await db()`select id, lang, title, slug, excerpt, body_md, status, author_name, author_url, author_role from blog_posts where id = ${id}`;
   if (!rows.length) return "missing";
   const lang = String(rows[0].lang);
   const authorName = String(rows[0].author_name ?? "");
@@ -336,6 +337,7 @@ export async function republishBlog(id: string, env: NodeJS.ProcessEnv = process
       lang,
       title: String(rows[0].title),
       slug: String(rows[0].slug),
+      excerpt: String(rows[0].excerpt ?? ""),
       authorName: String(rows[0].author_name),
       authorUrl: (rows[0].author_url as string | null) ?? null,
       authorRole: (rows[0].author_role as string | null) ?? null,

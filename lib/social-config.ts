@@ -24,7 +24,9 @@ export type SocialConfig = {
   aiNoticeReview: string;
   authorNote: string;
   timezone: "Europe/Berlin";
+  blogSlot: string;
   postingSlots: string[];
+  imageContext: string;
   bannedWords: string[];
   platforms: Record<Platform, PlatformConfig>;
   topicSource: { mode: "site"; pages: string[]; batchSize: number; minOpen: number };
@@ -125,12 +127,18 @@ export function loadSocialConfig(id: string, cwd = process.cwd()): SocialConfig 
     fail(path, "aiNoticeReview muss TODO_OWNER_REVIEW oder approved JJJJ-MM-TT tragen");
   }
   const authorNote = text(raw.authorNote, path, "authorNote", 8, 240);
-  if (!authorNote.includes("TODO_OWNER_CONFIRM")) fail(path, "authorNote muss TODO_OWNER_CONFIRM tragen");
+  const authorConfirmed = /^confirmed \d{4}-\d{2}-\d{2}$/.test(authorNote);
+  if (!authorConfirmed && !authorNote.includes("TODO_OWNER_CONFIRM")) {
+    fail(path, "authorNote muss TODO_OWNER_CONFIRM oder confirmed JJJJ-MM-TT tragen");
+  }
 
   const policy = raw.linkPolicy;
   if (typeof policy !== "string" || !LINK_POLICIES.includes(policy as LinkPolicy)) fail(path, "linkPolicy");
 
   if (raw.timezone !== "Europe/Berlin") fail(path, "timezone muss Europe/Berlin sein");
+  const blogSlot = text(raw.blogSlot, path, "blogSlot", 5, 5);
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(blogSlot)) fail(path, "blogSlot");
+  const imageContext = text(raw.imageContext, path, "imageContext", 40, 400);
   const slotsRaw = raw.postingSlots;
   if (!Array.isArray(slotsRaw) || !slotsRaw.length) fail(path, "postingSlots");
   const postingSlots = slotsRaw.map((slot, index) => {
@@ -176,7 +184,9 @@ export function loadSocialConfig(id: string, cwd = process.cwd()): SocialConfig 
     aiNoticeReview,
     authorNote,
     timezone: "Europe/Berlin",
+    blogSlot,
     postingSlots,
+    imageContext,
     bannedWords,
     platforms,
     topicSource: readTopicSource(raw.topicSource, path),

@@ -1,5 +1,7 @@
 [Unit]
 Description=Tenant blog slot (%i), slot from slots/blog-<tenant>.conf (staggered)
+# Installed disabled. deploy.sh does not enable or start this timer.
+# Europe/Berlin drop-ins: adtec 07:45, nhy 08:35.
 
 [Timer]
 Persistent=false
