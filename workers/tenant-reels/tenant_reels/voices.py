@@ -28,7 +28,7 @@ def _clone(cfg: Config, text: str, dest: Path, author: str, lang: str) -> Tuple[
     tf.write_text(text, encoding="utf-8")
     try:
         r = subprocess.run([cfg.ndasi_python, "-c", code, str(tf), str(dest)], env=env, capture_output=True, text=True,
-                           timeout=int(os.getenv("TR_CLONE_TIMEOUT", "900")), cwd=str(dest.parent))
+                           timeout=cfg.clone_timeout, cwd=str(dest.parent))
     except subprocess.TimeoutExpired:
         return None, "clone_timeout"
     finally:

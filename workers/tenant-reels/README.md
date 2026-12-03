@@ -22,10 +22,10 @@ python -m tenant_reels render-fake  --env-file ... --job fixtures/jobs/en_salomo
 - Quiet window 00:30-07:00 Europe/Berlin is checked in `run`.
 
 ## Job (portal -> worker)
-`id`, `lang` (`en`|`fr`), `author`, `title`, `hook`, `script` (voice text), `caption`, `keywords[]`, optional `seconds`, `image_prompt`.
+Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (<=160), `scenes`, `captions`, `authorName`, `blogPath`, `leaseUntil`, `branding`.
 
 ## Result (worker -> portal)
-`status` (`test_rendered`|`rendered`|`posted`|`failed`), `video_url`, `cover_url`, `duration`, `platform_ids`, `error`,
+`videoUrl`, `coverUrl` (https), `durationSeconds`, `status` (rendered|published|failed), `externalIds`, `error`.
 `is_ai_generated`, `containsSyntheticMedia`, `voice_mode`.
 
 ## Environment variables (per tenant)

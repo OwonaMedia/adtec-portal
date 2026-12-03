@@ -1,6 +1,6 @@
 """Portal API client. Contract (docs/REELS.md in the portal follows later):
 GET  {base}/api/reels/next          Authorization: Bearer <CRON_SECRET>  -> 200 job JSON | 204/404 no job
-POST {base}/api/reels/:id/result    video_url, cover_url, duration, status, platform ids, error
+POST {base}/api/reels/:id/result    videoUrl, coverUrl, durationSeconds, status, externalIds, error (docs/REELS.md)
 """
 from __future__ import annotations
 
@@ -49,19 +49,27 @@ class PortalClient:
             self.sleep(min(2 ** i, 8))
         raise last
 
-    def next_job(self) -> Optional[Dict[str, Any]]:
+    def claim(self) -> Dict[str, Any]:
+        """GET /api/reels/next -> {"mode": disabled|test|live, "reel": dict|None}. 204/404/empty = no job."""
         status, raw = self._req("GET", "/api/reels/next")
         if status in (204, 404) or not raw.strip():
-            return None
+            return {"mode": "idle", "reel": None}
         try:
-            job = json.loads(raw)
+            d = json.loads(raw)
         except ValueError:
             raise PortalError("portal returned invalid JSON") from None
-        if isinstance(job, dict) and isinstance(job.get("job"), dict):
-            job = job["job"]
-        if not isinstance(job, dict) or not job.get("id"):
-            return None  # {} / {"job": null}: nothing to do
-        return job
+        if not isinstance(d, dict):
+            return {"mode": "idle", "reel": None}
+        mode = str(d.get("mode") or "test").lower()
+        reel = d.get("reel") if isinstance(d.get("reel"), dict) else None
+        if reel is not None and not reel.get("id"):
+            reel = None
+        if mode == "disabled":
+            reel = None
+        return {"mode": mode, "reel": reel}
+
+    def next_job(self) -> Optional[Dict[str, Any]]:
+        return self.claim()["reel"]
 
     def post_result(self, job_id: str, result: Dict[str, Any]) -> None:
         self._req("POST", f"/api/reels/{urllib.parse.quote(str(job_id), safe='')}/result", result)

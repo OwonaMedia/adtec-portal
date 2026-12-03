@@ -71,6 +71,7 @@ class Config:
     yt_token_file: str = ""
     cooldown_hours: float = 11.0
     http_timeout: int = 30
+    clone_timeout: int = 900
 
     @property
     def synth_music_ok(self) -> bool:
@@ -125,5 +126,6 @@ class Config:
             yt_token_file=g("YT_TOKEN_FILE"),
             cooldown_hours=float(g("TR_COOLDOWN_HOURS", "11")),
             http_timeout=int(g("TR_HTTP_TIMEOUT", "30")),
+            clone_timeout=int(g("TR_CLONE_TIMEOUT", "900")),
         )
         return c

@@ -96,12 +96,13 @@ def test_next_job_none_on_204_404_empty():
 
 
 def test_next_job_parses_and_unwraps():
-    assert client([Resp(200, b'{"id":"a1","lang":"en"}')]).next_job()["id"] == "a1"
-    assert client([Resp(200, b'{"job":{"id":"a2"}}')]).next_job()["id"] == "a2"
+    d = client([Resp(200, b'{"ok":true,"mode":"live","reel":{"id":"a1"}}')]).claim()
+    assert d["mode"] == "live" and d["reel"]["id"] == "a1"
+    assert client([Resp(200, b'{"ok":true,"mode":"disabled","reel":{"id":"a2"}}')]).claim()["reel"] is None
 
 
 def test_retry_on_5xx_then_ok_and_auth_error():
-    assert client([http_err(502), Resp(200, b'{"id":"z"}')]).next_job()["id"] == "z"
+    assert client([http_err(502), Resp(200, b'{"mode":"test","reel":{"id":"z"}}')]).next_job()["id"] == "z"
     with pytest.raises(PortalError):
         client([http_err(401)]).next_job()
     with pytest.raises(PortalError):
@@ -139,5 +140,5 @@ def test_run_once_quiet_skips_without_calling_portal():
 def test_run_once_idle_and_no_report_in_test_mode():
     z = ZoneInfo("Europe/Berlin")
     class C:
-        def next_job(self): return None
+        def claim(self): return {"mode": "test", "reel": None}
     assert run_once(cfg(), C(), now=datetime(2026, 12, 3, 8, 0, tzinfo=z))["status"] == "idle"
