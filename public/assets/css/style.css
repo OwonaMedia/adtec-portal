@@ -13,7 +13,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{
 .site-header{position:sticky;top:0;z-index:100;background:#fff;box-shadow:0 1px 0 var(--line)}
 .header-inner{height:88px;display:flex;align-items:center;gap:40px}
 .brand{display:inline-flex;align-items:center;gap:11px;flex-shrink:0;line-height:1.1}
-.brand img{width:43px;height:43px}
+.brand img{width:43px;height:43px;object-fit:contain;border-radius:6px}
 .brand strong{display:block;font:800 16px var(--heading);letter-spacing:.02em}
 .brand small{display:block;margin-top:4px;color:#78837c;font-size:9px;font-weight:700;letter-spacing:.18em}
 .nav{display:flex;align-items:center;gap:30px;margin-left:auto}
