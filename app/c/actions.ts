@@ -52,8 +52,7 @@ export async function startChat(formData: FormData) {
   const consent = formData.get("consent_chat") === "on";
   const pr = formData.get("consent_privacy") === "on";
   if (!consent || !pr) back("consent");
-  const envName = channel === "telegram" ? tenant().bot.telegramUsernameEnv : tenant().bot.messengerUsernameEnv;
-  const handle = process.env[envName];
+  const handle = channel === "telegram" ? tenant().bot.telegramUsername : process.env[tenant().bot.messengerUsernameEnv];
   if (!handle || !/^[A-Za-z0-9_.]{3,64}$/.test(handle)) back("channel");
   const r = await startMessaging(db(), { slug, channel, consentChannel: consent, consentPromo: formData.get("consent_promo") === "on", consentPrivacy: pr, textVersion: CONSENT_VERSION, lang });
   if (!r.ok) back(r.error === "campaign" ? "campaign" : "consent");

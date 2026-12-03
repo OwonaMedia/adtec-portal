@@ -38,6 +38,6 @@ export type TenantConfig = {
   manifestSvgIcon: boolean;
   modules: string[];
   roleOverrides: Record<string, Record<string, number>>;
-  bot: { telegramUsernameEnv: string; messengerUsernameEnv: string };
+  bot: { telegramUsername: string; messengerUsernameEnv: string };
   texts: Record<LangCode, TenantTexts>;
 };

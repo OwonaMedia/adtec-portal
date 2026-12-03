@@ -21,7 +21,7 @@
   "modules": ["overview", "tasks", "permits", "budget", "risks", "diary", "documents", "team", "codes", "my"],
   "roleOverrides": {},
   "bot": {
-    "telegramUsernameEnv": "TELEGRAM_BOT_USERNAME",
+    "telegramUsername": "adtec1_bot",
     "messengerUsernameEnv": "MESSENGER_PAGE_USERNAME"
   },
   "texts": {

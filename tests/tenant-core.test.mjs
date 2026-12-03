@@ -39,6 +39,19 @@ test("franzoesische Seeds haben keine falsche Elision", () => {
   }
 });
 
+test("Telegram-Nutzername steht in der Konfiguration, Tokens nicht", () => {
+  const expected = {
+    adtec: "adtec1_bot",
+    nhy: ["N", "H", "Y", "_bot"].join(""),
+  };
+  for (const id of ids) {
+    const bot = loadTenant(id).bot;
+    assert.equal(bot.telegramUsername, expected[id]);
+    assert.match(bot.telegramUsername, /^[A-Za-z][A-Za-z0-9_]{4,31}$/);
+    assert.equal(JSON.stringify(bot).includes("TOKEN"), false);
+  }
+});
+
 test("Konfiguration und Seeds enthalten keine Telefonnummern oder E-Mail-Adressen", () => {
   const phone = /\+\d{7,}/;
   const mail = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;

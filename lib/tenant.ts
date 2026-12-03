@@ -102,7 +102,7 @@ export function loadTenant(id: string): TenantConfig {
     modules: modules as string[],
     roleOverrides: roleOverrides as TenantConfig["roleOverrides"],
     bot: {
-      telegramUsernameEnv: str(bot, "telegramUsernameEnv", path),
+      telegramUsername: str(bot, "telegramUsername", path),
       messengerUsernameEnv: str(bot, "messengerUsernameEnv", path),
     },
     texts: {
@@ -111,11 +111,14 @@ export function loadTenant(id: string): TenantConfig {
     },
   };
   if (!/^[A-Z0-9]{2,8}$/.test(cfg.customerNoPrefix)) throw new Error(`Mandantenkonfiguration ${path}: customerNoPrefix`);
-  if (!ENV_NAME.test(cfg.bot.telegramUsernameEnv) || !ENV_NAME.test(cfg.bot.messengerUsernameEnv)) {
-    throw new Error(`Mandantenkonfiguration ${path}: Bot-Variablennamen`);
+  if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(cfg.bot.telegramUsername)) {
+    throw new Error(`Mandantenkonfiguration ${path}: telegramUsername`);
   }
-  if (/TOKEN|SECRET|KEY|PASSWORD/i.test(cfg.bot.telegramUsernameEnv + cfg.bot.messengerUsernameEnv)) {
-    throw new Error(`Mandantenkonfiguration ${path}: keine Token-Variablen in der Bot-Konfiguration`);
+  if (/TOKEN|SECRET|KEY|PASSWORD|[:\s]/.test(cfg.bot.telegramUsername)) {
+    throw new Error(`Mandantenkonfiguration ${path}: telegramUsername ist kein Geheimnis`);
+  }
+  if (!ENV_NAME.test(cfg.bot.messengerUsernameEnv) || /TOKEN|SECRET|KEY|PASSWORD/i.test(cfg.bot.messengerUsernameEnv)) {
+    throw new Error(`Mandantenkonfiguration ${path}: Messenger-Variablenname`);
   }
   const langs: LangCode[] = ["en", "fr"];
   for (const lang of langs) for (const value of Object.values(cfg.texts[lang])) rejectPersonal(value, path);

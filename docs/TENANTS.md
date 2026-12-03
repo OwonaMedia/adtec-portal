@@ -4,11 +4,11 @@ Dieses Repo ist die versionierte Vorlage (Rohling). Jeder Mandant ist ein eigene
 
 ## Was zum Kern gehört
 
-Dashboard, Aufgaben, Genehmigungen, Budget, Risiken, Bautagebuch, Dokumente, Nachrichten, Team, Codesystem, Assistent, Telegram-, Messenger- und WhatsApp-Bot, Versandjob. Der Bot-Code ist gemeinsam. Token und Webhook-Geheimnis stehen nur in den Umgebungsvariablen des jeweiligen Projekts, nie in Git. Die Konfiguration nennt nur die Variablennamen für die öffentlichen Bot-Nutzernamen (`TELEGRAM_BOT_USERNAME`, `MESSENGER_PAGE_USERNAME`).
+Dashboard, Aufgaben, Genehmigungen, Budget, Risiken, Bautagebuch, Dokumente, Nachrichten, Team, Codesystem, Assistent, Telegram-, Messenger- und WhatsApp-Bot, Versandjob. Der Bot-Code ist gemeinsam. Token und Webhook-Geheimnis stehen nur in den Umgebungsvariablen des jeweiligen Projekts, nie in Git. Der öffentliche Telegram-Nutzername steht als `telegramUsername` in der Mandantenkonfiguration. Der Messenger-Seitenname bleibt der Variablenname `MESSENGER_PAGE_USERNAME`.
 
 ## Was zum Mandanten gehört
 
-`tenants/<id>/config.json`: Anzeigename, Firma, Domain, Farben, aktive Module, Rollen-Overrides, Bot-Variablennamen, alle abweichenden Texte auf Englisch und Französisch. Französisch steht als fertiger Satz in der Datei. Ein Name, der mit einem Konsonanten beginnt, darf nicht per Ersetzung hinter `qu'` oder `d'` geraten; der Lader lehnt das ab.
+`tenants/<id>/config.json`: Anzeigename, Firma, Domain, Farben, aktive Module, Rollen-Overrides, öffentlicher Telegram-Nutzername, Messenger-Variablenname, alle abweichenden Texte auf Englisch und Französisch. Französisch steht als fertiger Satz in der Datei. Ein Name, der mit einem Konsonanten beginnt, darf nicht per Ersetzung hinter `qu'` oder `d'` geraten; der Lader lehnt das ab.
 
 `tenants/<id>/public/`: Logo, CSS, Landing, Blog, Impressum, Robots, Sitemap. `scripts/prepare-tenant.mjs` kopiert das nach `public/` und löscht vorher die Kopie des vorigen Mandanten. Die Datenschutzseiten `public/privacy.html` und `public/privacy-fr.html` sind gemeinsam und bleiben Platzhalter. Impressum und Datenschutz sind Entwürfe mit sichtbaren Platzhaltern. Hier werden keine Rechtstexte ergänzt. Kontaktangaben aus der bestehenden Website liegen nur in diesen HTML-Dateien, nicht in `config.json` und nicht in Seeds.
 
