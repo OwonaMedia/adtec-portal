@@ -11,7 +11,7 @@ python -m tenant_reels render-fake  --env-file ... --job fixtures/jobs/en_salomo
 
 ## Safety defaults
 - `REELS_TEST_MODE=1` is the default and only an explicit `0`/`false` turns it off. In test mode: no post, no public copy, no
-  portal report (unless `TR_REPORT_IN_TEST_MODE=1`), FLUX off, synthetic music fallback allowed.
+  portal report (unless `TR_REPORT_IN_TEST_MODE=1`), FLUX off, synthetic music fallback only if owona-music is unavailable.
 - Voice (`voice_policy.py`): `clone_salomon` only if author == "Salomon Owona" AND lang == "en" (consent-gated through the NDASI code,
   read-only import in a child process). Etuge Lovert and Ronald Akwo Ghong are never cloned. A job cannot choose the mode.
   Otherwise a neutral AI voice (Piper CC0 model or Kokoro `ff_siwis` for FR; Kokoro EN only if `TR_KOKORO_VOICE_EN` is set after a
@@ -46,7 +46,10 @@ Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (
 | PEXELS_API_KEY | optional | Pexels stock photos |
 | TR_AI_IMAGES, TR_AI_MAX | no (0 / 1) | FLUX scene on/off, hard cap 1 |
 | CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN | optional | FLUX (costs tokens) |
-| MCP_API_TOKEN, TR_MUSIC_URL, TR_MUSIC_GENRE | live: token required | owona-music on 127.0.0.1:8001 |
+| MCP_API_TOKEN, TR_MUSIC_URL | token required for a real bed | owona-music on 127.0.0.1:8001, same generate path as NDASI/OM |
+| TR_MUSIC_GENRE, TR_MUSIC_LOCK_GENRE | no | lock one genre only if lock=1; default is a rotation of afrobeats / amapiano / hiphop |
+| TR_MUSIC_TIMEOUT, TR_MUSIC_RECENT_N, TR_MUSIC_HISTORY, TR_MUSIC_IGNORE_BUSY | no | 180 s / last 10 variants / per-tenant history / skip NDASI/OM busy windows |
+| TR_DUCK_DB, TR_VOICE_OVER_BED_LU, TR_VOICE_LEAD_S | no | duck the bed under speech (12 dB, +1 LU, 0.4 s lead) |
 | TR_ALLOW_SYNTH_MUSIC | no | allow the generated pad (default: only in test mode) |
 | TR_NDASI_PYTHON, TR_NDASI_SRC | no | read-only NDASI code for the clone voice |
 | TR_GENERIC_VOICE_ENGINE | no (auto) | auto, kokoro, piper, none |

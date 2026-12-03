@@ -1,5 +1,8 @@
 # Changelog: workers/tenant-reels
 
+## 0.1.6 (2026-12-03)
+- Music is generated through owona-music (`POST /reel/audio/generate` on 127.0.0.1:8001), the same path as the NDASI/OM reels: own/allowed library, not stock or third-party tracks. A unique seed is always sent so beds are not bit-identical. Genre, mood and tempo rotate (afrobeats / amapiano / hiphop, recent-N 10, no same genre twice in a row). Generation is deferred during NDASI/OM reel windows. Voice is ducked over the bed (default 12 dB). `MCP_API_TOKEN` is required for a real bed; the sine pad stays a test-mode last resort.
+
 ## 0.1.5 (2026-12-03)
 - French Piper voice `fr_FR-mls-medium` (CC BY 4.0, trained from scratch on OpenSLR 94 / MLS): when this voice speaks, every platform caption and the portal result (`voiceCredit`, `captions`) get the credit line `Voix : Piper fr_FR-mls (MLS, CC BY 4.0)`. `TR_PIPER_SPEAKER_FR` (default 0) is passed to Piper.
 
