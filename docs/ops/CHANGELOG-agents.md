@@ -9,6 +9,7 @@
 - Freigabe: Autorenliste und Reel-Hinweiswortlaut am 2026-12-03. Die Umgebungsvariablen `REELS_ENABLED` und `REELS_TEST_MODE` bleiben im Code bei den bisherigen Vorgaben.
 - Status: Pull Request offen, nicht gemergt.
 - Umgebung: Produktion je Mandant braucht für echte Reels `REELS_ENABLED=1` und `REELS_TEST_MODE=0`. Das setzt dieser Lauf nicht.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/13
 
 ## 2026-12-03 – SEO-Länge im Blog-Job
 
