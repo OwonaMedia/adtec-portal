@@ -150,3 +150,6 @@ html[lang=fr] .lang-en,html:not([lang=fr]) .lang-fr{display:none}
 .faq-item ul{margin:8px 0 12px 20px}
 .footer-grid .brand img{height:90px;background:#fff;padding:4px}
 @media(max-width:700px){.brand img{height:48px}}
+.header-inner .brand span{display:none}
+.header-inner .brand img{height:52px}
+@media(max-width:700px){.header-inner .brand img{height:42px}}
