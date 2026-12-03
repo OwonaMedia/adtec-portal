@@ -13,4 +13,6 @@ Disallow: /team
 Disallow: /invite/
 Disallow: /reset/
 Disallow: /files/
+Disallow: /content
+Disallow: /site-sitemap
 Sitemap: https://adtec.ndasi.com/sitemap.xml

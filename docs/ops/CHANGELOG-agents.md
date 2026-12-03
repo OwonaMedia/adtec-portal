@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-03 – Blog und Social
+
+- Was: Öffentlicher Blog (`/blog`, `/blog/[slug]`, RSS, Sitemap, JSON-LD, hreflang), Themen, Qualitäts-Tor, Adapter für Facebook, Instagram, YouTube, LinkedIn, TikTok und Pinterest, Jobs `/api/jobs/blog` und `/api/jobs/social`, Übersicht `/content`. Autoren rotieren zwischen der Liste in `social.json`. Versand standardmäßig aus, Testmodus standardmäßig an.
+- Warum: Beiträge sollen ohne manuellen Freigabeschritt entstehen und nur durchgehen, wenn das Tor nichts zu beanstanden hat.
+- Wo: `migrations/0021_blog_social.sql`, `lib/caption-gate.ts`, `lib/social-adapters.ts`, `lib/social-service.ts`, `tenants/*/social.json`, `docs/SOCIAL.md`, `docs/CRON-CONTABO.md`, `ops/contabo/crontab.example`.
+- Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst. Das Cron-Beispiel ist nicht installiert.
+- Freigabe: Keine. Platzhalter und die markierten TODO-Zeilen bleiben beim Eigentümer.
+- Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/2
+
 ## 2026-12-03 – Cron von Vercel nach Contabo
 
 - Was: Zeitplan aus `vercel.json` entfernt. `/api/jobs/deliver` und `/api/health` prüfen `Authorization: Bearer` gegen `CRON_SECRET` zeitkonstant. Fehlt die Variable, antwortet der Versand mit 503. Beispiel für den Contabo-Cron in `docs/CRON-CONTABO.md` und `ops/contabo/crontab.example`.

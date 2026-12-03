@@ -1,0 +1,65 @@
+{
+  "enabledPlatforms": ["facebook", "instagram", "youtube", "linkedin", "tiktok", "pinterest"],
+  "languages": ["en", "fr"],
+  "tone": "Practical and calm, in the voice of NHY, a construction firm. Explain one building topic for a homeowner. Do not name other firms. No prices, no discounts, no medical or healing claims, and no promise about permits or dates.",
+  "hashtags": ["#Construction", "#HomeBuilding", "#Renovation", "#Toiture"],
+  "categories": [
+    { "slug": "planning", "en": "Planning", "fr": "Planification" },
+    { "slug": "structure", "en": "Structure", "fr": "Structure" },
+    { "slug": "roof", "en": "Roof", "fr": "Toiture" },
+    { "slug": "moisture", "en": "Moisture", "fr": "Humidité" },
+    { "slug": "site", "en": "Site work", "fr": "Chantier" }
+  ],
+  "linkPolicy": "own-site",
+  "authors": [
+    { "name": "Salomon Owona", "url": "https://ndasi.com" },
+    { "name": "Ronald Akwo Ghong", "role": "Managing director / Gérant" }
+  ],
+  "authorNote": "TODO_OWNER_CONFIRM: rotation between the agency author and the managing director named in the impressum.",
+  "aiNotice": {
+    "en": "Generated with AI.",
+    "fr": "Généré avec une IA."
+  },
+  "aiNoticeReview": "TODO_OWNER_REVIEW",
+  "timezone": "Europe/Berlin",
+  "postingSlots": ["09:00", "13:00", "17:30"],
+  "bannedWords": ["casino", "crypto"],
+  "platforms": {
+    "facebook": {
+      "handle": "TODO_FACEBOOK_PAGE",
+      "flagEnv": "SOCIAL_FACEBOOK_ENABLED",
+      "requiredEnv": ["FACEBOOK_PAGE_ID", "FACEBOOK_PAGE_ACCESS_TOKEN", "META_GRAPH_VERSION", "META_APP_ID", "META_APP_SECRET"],
+      "optionalEnv": []
+    },
+    "instagram": {
+      "handle": "TODO_INSTAGRAM_BUSINESS_ACCOUNT",
+      "flagEnv": "SOCIAL_INSTAGRAM_ENABLED",
+      "requiredEnv": ["INSTAGRAM_BUSINESS_ACCOUNT_ID", "INSTAGRAM_ACCESS_TOKEN", "META_GRAPH_VERSION", "META_APP_ID", "META_APP_SECRET"],
+      "optionalEnv": []
+    },
+    "youtube": {
+      "handle": "TODO_YOUTUBE_CHANNEL",
+      "flagEnv": "SOCIAL_YOUTUBE_ENABLED",
+      "requiredEnv": ["YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"],
+      "optionalEnv": []
+    },
+    "linkedin": {
+      "handle": "TODO_LINKEDIN_ORGANIZATION",
+      "flagEnv": "SOCIAL_LINKEDIN_ENABLED",
+      "requiredEnv": ["LINKEDIN_ORGANIZATION_ID", "LINKEDIN_ACCESS_TOKEN"],
+      "optionalEnv": []
+    },
+    "tiktok": {
+      "handle": "TODO_TIKTOK_ACCOUNT",
+      "flagEnv": "SOCIAL_TIKTOK_ENABLED",
+      "requiredEnv": ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_ACCESS_TOKEN"],
+      "optionalEnv": []
+    },
+    "pinterest": {
+      "handle": "TODO_PINTEREST_BOARD",
+      "flagEnv": "SOCIAL_PINTEREST_ENABLED",
+      "requiredEnv": ["PINTEREST_ACCESS_TOKEN", "PINTEREST_BOARD_ID"],
+      "optionalEnv": ["PINTEREST_APP_ID", "PINTEREST_APP_SECRET"]
+    }
+  }
+}
