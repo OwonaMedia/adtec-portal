@@ -1,0 +1,144 @@
+import io
+import json
+import urllib.error
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+from tenant_reels import voices
+from tenant_reels.config import Config
+from tenant_reels.portal_client import PortalClient, PortalError
+from tenant_reels.publish import PublishBlocked, publish
+from tenant_reels.quiet import in_quiet_window
+from tenant_reels.voice_policy import decide_voice
+from tenant_reels.worker import run_once, safe_id
+
+
+def cfg(**kw):
+    env = {"TENANT_ID": "adtec", "PORTAL_BASE_URL": "https://adtec.example", "CRON_SECRET": "x"}
+    env.update(kw)
+    return Config.from_env(env)
+
+
+def test_test_mode_default_and_explicit_off():
+    assert cfg().test_mode is True
+    assert cfg(REELS_TEST_MODE="").test_mode is True
+    assert cfg(REELS_TEST_MODE="0").test_mode is False
+
+
+def test_reel_length_and_ai_cap_clamped():
+    c = cfg(TR_REEL_SECONDS="120", TR_AI_MAX="9")
+    assert c.reel_seconds == 45 and c.ai_max == 1
+    assert cfg(TR_REEL_SECONDS="5").reel_seconds == 30
+
+
+def test_secrets_not_in_repr():
+    assert "supersecret" not in repr(cfg(CRON_SECRET="supersecret"))
+
+
+def test_publish_blocked_in_test_mode(tmp_path):
+    with pytest.raises(PublishBlocked):
+        publish(cfg(), tmp_path / "v.mp4", "c", "u", "t")
+
+
+def test_clone_refused_for_wrong_author(tmp_path):
+    c = cfg()
+    with pytest.raises(PermissionError):
+        voices._clone(c, "hi", tmp_path / "v.wav", "Etuge Lovert", "en")
+    with pytest.raises(PermissionError):
+        voices._clone(c, "hi", tmp_path / "v.wav", "Salomon Owona", "fr")
+
+
+def test_generic_never_calls_clone(tmp_path, monkeypatch):
+    called = []
+    monkeypatch.setattr(voices, "_clone", lambda *a, **k: called.append(1))
+    got, why = voices.synthesize(cfg(TR_GENERIC_VOICE_ENGINE="none"), decide_voice("Etuge Lovert", "en"), "Etuge Lovert", "hello", tmp_path / "v.wav")
+    assert got is None and not called and why.startswith("no_generic_engine")
+
+
+def test_quiet_window():
+    z = ZoneInfo("Europe/Berlin")
+    t = lambda h, m: datetime(2026, 12, 3, h, m, tzinfo=z)  # noqa: E731
+    assert in_quiet_window(t(0, 30)) and in_quiet_window(t(6, 59)) and in_quiet_window(t(3, 0))
+    assert not in_quiet_window(t(0, 29)) and not in_quiet_window(t(7, 0)) and not in_quiet_window(t(7, 15)) and not in_quiet_window(t(19, 0))
+
+
+class Resp:
+    def __init__(self, status, body=b""):
+        self.status, self._b = status, body
+    def read(self): return self._b
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+
+def http_err(code):
+    return urllib.error.HTTPError("u", code, "m", {}, io.BytesIO(b""))
+
+
+def client(responses):
+    seq = list(responses)
+    def opener(req, timeout=0):
+        r = seq.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    return PortalClient(cfg(), opener=opener, sleep=lambda s: None)
+
+
+def test_next_job_none_on_204_404_empty():
+    assert client([Resp(204)]).next_job() is None
+    assert client([http_err(404)]).next_job() is None
+    assert client([http_err(204)]).next_job() is None
+    assert client([Resp(200, b"")]).next_job() is None
+    assert client([Resp(200, b"{}")]).next_job() is None
+    assert client([Resp(200, b'{"job": null}')]).next_job() is None
+
+
+def test_next_job_parses_and_unwraps():
+    d = client([Resp(200, b'{"ok":true,"mode":"live","reel":{"id":"a1"}}')]).claim()
+    assert d["mode"] == "live" and d["reel"]["id"] == "a1"
+    assert client([Resp(200, b'{"ok":true,"mode":"disabled","reel":{"id":"a2"}}')]).claim()["reel"] is None
+
+
+def test_retry_on_5xx_then_ok_and_auth_error():
+    assert client([http_err(502), Resp(200, b'{"mode":"test","reel":{"id":"z"}}')]).next_job()["id"] == "z"
+    with pytest.raises(PortalError):
+        client([http_err(401)]).next_job()
+    with pytest.raises(PortalError):
+        client([http_err(500)] * 3).next_job()
+    with pytest.raises(PortalError):
+        client([urllib.error.URLError("x")] * 3).next_job()
+
+
+def test_unconfigured_portal_raises():
+    with pytest.raises(PortalError):
+        PortalClient(Config.from_env({"TENANT_ID": "nhy"})).next_job()
+
+
+def test_bearer_header_sent():
+    seen = {}
+    def opener(req, timeout=0):
+        seen["h"] = dict(req.header_items())
+        return Resp(204)
+    PortalClient(cfg(CRON_SECRET="abc"), opener=opener).next_job()
+    assert seen["h"]["Authorization"] == "Bearer abc"
+
+
+def test_safe_id_blocks_path_tricks():
+    assert "/" not in safe_id("../../etc/passwd") and ".." not in safe_id("../../x")
+
+
+def test_run_once_quiet_skips_without_calling_portal():
+    z = ZoneInfo("Europe/Berlin")
+    class Boom:
+        def next_job(self): raise AssertionError("must not be called")
+    r = run_once(cfg(), Boom(), now=datetime(2026, 12, 3, 3, 0, tzinfo=z))
+    assert r["status"] == "skipped"
+
+
+def test_run_once_idle_and_no_report_in_test_mode():
+    z = ZoneInfo("Europe/Berlin")
+    class C:
+        def claim(self): return {"mode": "test", "reel": None}
+    assert run_once(cfg(), C(), now=datetime(2026, 12, 3, 8, 0, tzinfo=z))["status"] == "idle"

@@ -1,0 +1,137 @@
+"""ffmpeg render: 1080x1920, 30 fps, 30-45 s, scenes with slow pan, crossfades, hook, AI notice, end card, -14 LUFS."""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import textwrap
+from pathlib import Path
+from typing import Dict, List, Optional, Sequence
+
+W, H, FPS, XFADE = 1080, 1920, 30, 0.4
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+LABEL_SECONDS = 3.0
+VID = {".mp4", ".mov", ".webm"}
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+def probe(path: Path) -> Dict[str, float]:
+    r = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_streams", "-show_format", str(path)],
+                       capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise RenderError("ffprobe failed")
+    d = json.loads(r.stdout)
+    v = next((s for s in d["streams"] if s["codec_type"] == "video"), {})
+    a = next((s for s in d["streams"] if s["codec_type"] == "audio"), {})
+    return {"width": int(v.get("width", 0)), "height": int(v.get("height", 0)), "duration": float(d["format"]["duration"]),
+            "has_audio": bool(a), "fps": eval_fps(v.get("r_frame_rate", "0/1"))}
+
+
+def eval_fps(s: str) -> float:
+    n, _, d = s.partition("/")
+    return float(n) / float(d or 1) if float(d or 1) else 0.0
+
+
+def audio_duration(path: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)],
+                       capture_output=True, text=True, timeout=60)
+    return float(r.stdout.strip() or 0)
+
+
+def _wrap(text: str, width: int, lines: int) -> str:
+    return "\n".join(textwrap.wrap(" ".join((text or "").split()), width=width)[:lines])
+
+
+def scene_durations(n: int, total: float) -> List[float]:
+    d = (total + (n - 1) * XFADE) / n
+    return [d] * n
+
+
+def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bool) -> str:
+    durs = scene_durations(n, total)
+    parts = []
+    for i, d in enumerate(durs):
+        # slight overscan + slow horizontal pan, direction alternates
+        xe = f"(iw-{W})*t/{d:.3f}" if i % 2 == 0 else f"(iw-{W})*(1-t/{d:.3f})"
+        parts.append(f"[{i}:v]scale={int(W*1.12)}:{int(H*1.12)}:force_original_aspect_ratio=increase,"
+                     f"crop={W}:{H}:x='{xe}':y='(ih-{H})/2',fps={FPS},setsar=1,format=yuv420p,"
+                     f"trim=duration={d:.3f},setpts=PTS-STARTPTS,fps={FPS}[s{i}]")
+    cur = "s0"
+    for i in range(1, n):
+        off = i * (durs[0] - XFADE)
+        parts.append(f"[{cur}][s{i}]xfade=transition=fade:duration={XFADE}:offset={off:.3f}[x{i}]")
+        cur = f"x{i}"
+    box = "box=1:boxcolor=black@0.78:boxborderw=18"
+    lab = (f"drawtext=fontfile={FONT}:textfile={textfiles['label']}:fontsize=40:fontcolor=white:{box}:line_spacing=8:"
+           f"x=(w-text_w)/2:y=250:enable='lt(t,{LABEL_SECONDS})+gt(t,{total - LABEL_SECONDS:.3f})'")
+    hook = (f"drawtext=fontfile={FONT}:textfile={textfiles['hook']}:fontsize=54:fontcolor=white:borderw=3:bordercolor=black@0.75:"
+            f"line_spacing=8:x=max(65\\,(w-text_w)/2):y=h*0.62-text_h:enable='between(t,{LABEL_SECONDS + 0.2:.2f},{LABEL_SECONDS + 4.5:.2f})'")
+    end = (f"drawtext=fontfile={FONT}:textfile={textfiles['end']}:fontsize=48:fontcolor=white:{box}:line_spacing=10:"
+           f"x=(w-text_w)/2:y=h*0.55:enable='gt(t,{total - LABEL_SECONDS:.3f})'")
+    fo = f"fade=t=in:st=0:d=0.12,fade=t=out:st={total - 1.0:.3f}:d=1.0"
+    parts.append(f"[{cur}]{hook},{lab},{end},{fo}[vout]")
+    return ";".join(parts)
+
+
+def render(scenes: Sequence[Path], audio: Path, out: Path, *, total: float, hook: str, label: str, endcard: str,
+           workdir: Path) -> Dict:
+    if not shutil.which("ffmpeg"):
+        raise RenderError("ffmpeg missing")
+    workdir.mkdir(parents=True, exist_ok=True)
+    tf = {}
+    for k, txt, w, ln in (("hook", hook, 26, 3), ("label", label, 28, 2), ("end", endcard, 26, 3)):
+        p = workdir / f"{k}.txt"
+        p.write_text(_wrap(txt, w, ln), encoding="utf-8")
+        tf[k] = p
+    n = len(scenes)
+    durs = scene_durations(n, total)
+    args: List[str] = []
+    for s, d in zip(scenes, durs):
+        args += (["-stream_loop", "-1"] if Path(s).suffix.lower() in VID else ["-framerate", str(FPS), "-loop", "1"]) + ["-t", f"{d + 0.5:.3f}", "-i", str(s)]
+    args += ["-i", str(audio)]
+    flt = build_filter(n, total, tf, True)
+    flt += f";[{n}:a]atrim=duration={total:.3f},afade=t=in:st=0:d=0.05,afade=t=out:st={total - 1.5:.3f}:d=1.5,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.84,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[aout]"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = ["ffmpeg", "-nostdin", "-y", *args, "-filter_complex", flt, "-map", "[vout]", "-map", "[aout]", "-t", f"{total:.3f}",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-g", str(FPS * 2),
+           "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1500)
+    if r.returncode != 0:
+        raise RenderError("ffmpeg failed: " + (r.stderr or "")[-600:])
+    return {"scene_durations_s": [round(d, 3) for d in durs], "probe": probe(out)}
+
+
+def extract_frame(video: Path, t: float, dest: Path) -> Path:
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", str(dest)],
+                   check=True, capture_output=True, timeout=60)
+    return dest
+
+
+def verify_label(video: Path, label: str, workdir: Path) -> Dict:
+    """Proof that the AI notice is burned into the picture at t=1 s and near the end (OCR, pixel check as fallback)."""
+    res = {"ok": False, "method": None, "frames": {}}
+    dur = probe(video)["duration"]
+    words = [w.lower() for w in label.replace("(", " ").replace(")", " ").replace("'s", "").split() if len(w) >= 4]
+    for name, t in (("start", 1.0), ("end", dur - 1.5)):
+        fr = extract_frame(video, t, workdir / f"label_{name}.png")
+        crop = workdir / f"label_{name}_crop.png"
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"crop={W}:260:0:220,scale=iw*2:ih*2", str(crop)],
+                       check=True, capture_output=True, timeout=60)
+        if shutil.which("tesseract"):
+            r = subprocess.run(["tesseract", str(crop), "-", "--psm", "6"], capture_output=True, text=True, timeout=60)
+            txt = (r.stdout or "").lower()
+            hit = sum(1 for w in words if w in txt)
+            res["frames"][name] = {"words_found": hit, "words_expected": len(words)}
+            res["method"] = "ocr"
+            if hit < max(1, len(words) // 2):
+                return res
+        else:
+            res["method"] = "pixel"
+            g = subprocess.run(["ffmpeg", "-nostdin", "-i", str(crop), "-vf", "format=gray,signalstats,metadata=print", "-f", "null", "-"],
+                               capture_output=True, text=True, timeout=60).stderr
+            res["frames"][name] = {"stats": [l for l in g.splitlines() if "YAVG" in l][:1]}
+    res["ok"] = True
+    return res

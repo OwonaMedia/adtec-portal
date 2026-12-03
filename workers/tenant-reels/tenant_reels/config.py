@@ -1,0 +1,131 @@
+"""Configuration from the environment (one env file per tenant). Secrets only ever come from the environment."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Dict, List, Mapping, Optional
+
+TRUE = {"1", "true", "yes", "on"}
+MIN_SECONDS, MAX_SECONDS = 30, 45
+AI_HARD_CAP = 1  # at most one generated (FLUX) scene per reel, whatever the env says
+
+
+def truthy(v: Optional[str], default: bool = False) -> bool:
+    if v is None or str(v).strip() == "":
+        return default
+    return str(v).strip().lower() in TRUE
+
+
+def load_env_file(path: Path) -> Dict[str, str]:
+    """Parse KEY=VALUE lines (no shell, no export). Values are never logged."""
+    out: Dict[str, str] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        out[k.strip()] = v.strip().strip('"').strip("'")
+    return out
+
+
+@dataclass
+class Config:
+    tenant_id: str
+    portal_base_url: str = ""
+    cron_secret: str = field(default="", repr=False)
+    test_mode: bool = True
+    report_in_test_mode: bool = False
+    brand_name: str = ""
+    site_url: str = ""
+    work_dir: Path = Path("/opt/tenant-reels/work")
+    public_dir: Path = Path("/opt/tenant-reels/public")
+    public_base_url: str = ""
+    tz: str = "Europe/Berlin"
+    reel_seconds: int = 40
+    scenes: int = 5
+    ai_images: bool = False
+    ai_max: int = 1
+    cf_account_id: str = ""
+    cf_api_token: str = field(default="", repr=False)
+    pexels_key: str = field(default="", repr=False)
+    asset_dirs: List[str] = field(default_factory=list)
+    music_url: str = "http://127.0.0.1:8001"
+    music_token: str = field(default="", repr=False)
+    music_genre: str = "afrobeats"
+    allow_synth_music: Optional[bool] = None
+    ndasi_python: str = "/opt/ndasi-content/.venv/bin/python"
+    ndasi_src: str = "/opt/ndasi-content/python"
+    generic_engine: str = "auto"  # auto | kokoro | piper | none
+    kokoro_python: str = "/opt/kokoro-venv/bin/python"
+    kokoro_model: str = "/opt/kokoro/kokoro-v1.0.onnx"
+    kokoro_voices: str = "/opt/kokoro/voices-v1.0.bin"
+    kokoro_voice_fr: str = "ff_siwis"
+    kokoro_voice_en: str = ""  # empty = Kokoro is not used for EN (voice licence not cleared)
+    piper_model_en: str = ""
+    piper_model_fr: str = ""
+    social_dir: str = "/opt/social-campaign"
+    fb_page_id: str = ""
+    fb_token: str = field(default="", repr=False)
+    ig_user_id: str = ""
+    yt_token_file: str = ""
+    cooldown_hours: float = 11.0
+    http_timeout: int = 30
+    clone_timeout: int = 900
+
+    @property
+    def synth_music_ok(self) -> bool:
+        return self.test_mode if self.allow_synth_music is None else self.allow_synth_music
+
+    @classmethod
+    def from_env(cls, env: Optional[Mapping[str, str]] = None) -> "Config":
+        e = dict(os.environ if env is None else env)
+        g = lambda k, d="": (e.get(k) if e.get(k) not in (None, "") else d)  # noqa: E731
+        tenant = g("TENANT_ID").strip().lower()
+        if not tenant:
+            raise ValueError("TENANT_ID is required")
+        secs = int(g("TR_REEL_SECONDS", "40"))
+        c = cls(
+            tenant_id=tenant,
+            portal_base_url=g("PORTAL_BASE_URL").rstrip("/"),
+            cron_secret=g("CRON_SECRET"),
+            test_mode=truthy(e.get("REELS_TEST_MODE"), True),  # default ON; only an explicit 0 turns it off
+            report_in_test_mode=truthy(e.get("TR_REPORT_IN_TEST_MODE"), False),
+            brand_name=g("TR_BRAND_NAME", tenant.upper()),
+            site_url=g("TR_SITE_URL"),
+            work_dir=Path(g("TR_WORK_DIR", f"/opt/tenant-reels/work/{tenant}")),
+            public_dir=Path(g("TR_PUBLIC_DIR", f"/opt/social-campaign/assets/covers/tenant-reels/{tenant}/reels")),
+            public_base_url=g("TR_PUBLIC_BASE_URL", f"https://owonamedia.de/covers/tenant-reels/{tenant}/reels").rstrip("/"),
+            tz=g("TR_TZ", "Europe/Berlin"),
+            reel_seconds=max(MIN_SECONDS, min(MAX_SECONDS, secs)),
+            scenes=max(3, min(8, int(g("TR_SCENES", "5")))),
+            ai_images=truthy(e.get("TR_AI_IMAGES"), False),
+            ai_max=max(0, min(AI_HARD_CAP, int(g("TR_AI_MAX", "1")))),
+            cf_account_id=g("CLOUDFLARE_ACCOUNT_ID"),
+            cf_api_token=g("CLOUDFLARE_API_TOKEN"),
+            pexels_key=g("PEXELS_API_KEY"),
+            asset_dirs=[p for p in g("TR_ASSET_DIRS", f"/opt/tenant-reels/assets/{tenant}:/opt/tenant-reels/assets/_shared").split(":") if p],
+            music_url=g("TR_MUSIC_URL", "http://127.0.0.1:8001").rstrip("/"),
+            music_token=g("MCP_API_TOKEN"),
+            music_genre=g("TR_MUSIC_GENRE", "afrobeats"),
+            allow_synth_music=(truthy(e.get("TR_ALLOW_SYNTH_MUSIC")) if g("TR_ALLOW_SYNTH_MUSIC") else None),
+            ndasi_python=g("TR_NDASI_PYTHON", "/opt/ndasi-content/.venv/bin/python"),
+            ndasi_src=g("TR_NDASI_SRC", "/opt/ndasi-content/python"),
+            generic_engine=g("TR_GENERIC_VOICE_ENGINE", "auto").lower(),
+            kokoro_python=g("TR_KOKORO_PYTHON", "/opt/kokoro-venv/bin/python"),
+            kokoro_model=g("TR_KOKORO_MODEL", "/opt/kokoro/kokoro-v1.0.onnx"),
+            kokoro_voices=g("TR_KOKORO_VOICES", "/opt/kokoro/voices-v1.0.bin"),
+            kokoro_voice_fr=g("TR_KOKORO_VOICE_FR", "ff_siwis"),
+            kokoro_voice_en=g("TR_KOKORO_VOICE_EN"),
+            piper_model_en=g("TR_PIPER_MODEL_EN"),
+            piper_model_fr=g("TR_PIPER_MODEL_FR"),
+            social_dir=g("TR_SOCIAL_DIR", "/opt/social-campaign"),
+            fb_page_id=g("FACEBOOK_PAGE_ID"),
+            fb_token=g("FACEBOOK_PAGE_ACCESS_TOKEN"),
+            ig_user_id=g("INSTAGRAM_BUSINESS_ACCOUNT_ID"),
+            yt_token_file=g("YT_TOKEN_FILE"),
+            cooldown_hours=float(g("TR_COOLDOWN_HOURS", "11")),
+            http_timeout=int(g("TR_HTTP_TIMEOUT", "30")),
+            clone_timeout=int(g("TR_CLONE_TIMEOUT", "900")),
+        )
+        return c

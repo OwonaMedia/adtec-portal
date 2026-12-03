@@ -1,0 +1,10 @@
+# Changelog: workers/tenant-reels
+
+## 0.1.0 (2026-12-03)
+- New: reel worker for the Bauportal tenants (tenant A, tenant B). Test mode is the default (`REELS_TEST_MODE=1`): rendering only, no posting, no social API calls, no report to the portal.
+- Portal client for `GET /api/reels/next` (204/404/empty = no job, retry on 5xx) and `POST /api/reels/:id/result`.
+- ffmpeg render 1080x1920, 30 fps, 30-45 s, 5 scenes (stock/local assets, at most 1 FLUX image, off by default), music from owona-music, AI notice burned in at start and end, end card, -14 LUFS.
+- Hard voice rule in code (`voice_policy.py`): clone_salomon only for author "Salomon Owona" AND lang "en"; directors (Etuge Lovert, Ronald Akwo Ghong) never; everything else neutral AI voice. `is_ai_generated` and `containsSyntheticMedia` always set.
+- Quiet-hours guard 00:30-07:00 Europe/Berlin; systemd units for slots 07:15 and 19:00 (shipped disabled).
+- Unit tests for the voice rule, the portal client, the guards and a render smoke test (own pytest workflow for this path only).
+- Contract (docs/REELS.md, portal PR #3): `claim()` reads `mode` (disabled = do nothing) and `reel`; result is posted as `videoUrl`, `coverUrl`, `durationSeconds`, `status` (rendered|published|failed), `externalIds`, `error`. Portal `voiceMode` is only a hint, the voice rule is decided locally. Lease (30 min) is checked before and after rendering; late jobs are reported as failed. Local `REELS_TEST_MODE` always beats portal `live`. Failed jobs are always reported; rendered jobs only with `TR_REPORT_IN_TEST_MODE=1` or live. Contract tests with a mock HTTP server.

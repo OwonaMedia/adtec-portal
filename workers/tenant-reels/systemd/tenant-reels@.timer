@@ -1,0 +1,11 @@
+[Unit]
+Description=Tenant reel slots (%i): 07:15 and 19:00 Europe/Berlin (the worker also guards 00:30-07:00)
+
+[Timer]
+OnCalendar=*-*-* 07:15:00 Europe/Berlin
+OnCalendar=*-*-* 19:00:00 Europe/Berlin
+Persistent=false
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target
