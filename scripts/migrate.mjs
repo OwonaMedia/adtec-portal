@@ -3,6 +3,7 @@
 import postgres from "postgres";
 import { readdirSync, readFileSync } from "node:fs";
 import { migrationDecision } from "./migrate-policy.mjs";
+import { postgresOptions } from "./pg-options.mjs";
 import { seedTenant } from "./seed-tenant.mjs";
 
 const decision = migrationDecision();
@@ -15,7 +16,7 @@ if (!decision.run) {
   process.exit(0);
 }
 
-const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+const sql = postgres(process.env.DATABASE_URL, postgresOptions(process.env.DATABASE_URL, { max: 1 }));
 try {
   await sql`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`;
   const files = readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort();

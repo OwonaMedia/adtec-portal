@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { audit, currentUser } from "@/lib/session";
 import { blockReel, retryReel } from "@/lib/reels-service";
+import { refreshSiteTopics } from "@/lib/topic-refresh";
 import {
   addTopic, blockSocialPost, republishBlog, reopenTopic, retrySocialPost, unpublishBlog,
 } from "@/lib/social-service";
@@ -28,6 +29,16 @@ export async function createTopic(form: FormData) {
   });
   if (code === "saved") await audit(user.id, "content_topic", String(form.get("category") ?? ""));
   back(code);
+}
+
+export async function reloadTopics() {
+  const user = await editor();
+  const result = await refreshSiteTopics(process.env, { force: true });
+  if (result.llm === "not_configured") back("no-llm");
+  if (result.llm === "ready" || result.llm === "fresh" || result.llm === "invalid") {
+    await audit(user.id, "topics_reloaded", String(result.inserted));
+  }
+  back(result.llm === "ready" ? "refreshed" : result.llm);
 }
 
 export async function retryTopic(form: FormData) {

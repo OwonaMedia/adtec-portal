@@ -28,6 +28,7 @@ export type SocialConfig = {
   postingSlots: string[];
   bannedWords: string[];
   platforms: Record<Platform, PlatformConfig>;
+  topicSource: { mode: "site"; pages: string[]; batchSize: number; minOpen: number };
 };
 
 const cache = new Map<string, SocialConfig>();
@@ -114,8 +115,12 @@ export function loadSocialConfig(id: string, cwd = process.cwd()): SocialConfig 
     en: text(notice.en, path, "aiNotice.en", 8, 120),
     fr: text(notice.fr, path, "aiNotice.fr", 8, 120),
   };
+  if (!aiNotice.en.includes("{author}") || !aiNotice.fr.includes("{author}")) fail(path, "aiNotice muss {author} enthalten");
   const aiNoticeReview = text(raw.aiNoticeReview, path, "aiNoticeReview", 8, 80);
-  if (!aiNoticeReview.includes("TODO_OWNER_REVIEW")) fail(path, "aiNoticeReview muss TODO_OWNER_REVIEW tragen");
+  const approved = /^approved \d{4}-\d{2}-\d{2}$/.test(aiNoticeReview);
+  if (!approved && !aiNoticeReview.includes("TODO_OWNER_REVIEW")) {
+    fail(path, "aiNoticeReview muss TODO_OWNER_REVIEW oder approved JJJJ-MM-TT tragen");
+  }
   const authorNote = text(raw.authorNote, path, "authorNote", 8, 240);
   if (!authorNote.includes("TODO_OWNER_CONFIRM")) fail(path, "authorNote muss TODO_OWNER_CONFIRM tragen");
 
@@ -171,7 +176,31 @@ export function loadSocialConfig(id: string, cwd = process.cwd()): SocialConfig 
     postingSlots,
     bannedWords,
     platforms,
+    topicSource: readTopicSource(raw.topicSource, path),
   };
   cache.set(id, cfg);
   return cfg;
+}
+
+const DEFAULT_TOPIC_PAGES = ["index.html", "services.html", "about.html", "faq.html", "portfolio.html"];
+
+function readTopicSource(raw: unknown, path: string): SocialConfig["topicSource"] {
+  if (raw == null) return { mode: "site", pages: [...DEFAULT_TOPIC_PAGES], batchSize: 10, minOpen: 3 };
+  if (typeof raw !== "object") fail(path, "topicSource");
+  const row = raw as Record<string, unknown>;
+  if (row.mode !== "site") fail(path, "topicSource.mode");
+  let pages = [...DEFAULT_TOPIC_PAGES];
+  if (row.pages != null) {
+    if (!Array.isArray(row.pages)) fail(path, "topicSource.pages");
+    pages = row.pages.map((item, index) => {
+      const name = text(item, path, `topicSource.pages ${index}`, 6, 40);
+      if (!/^[a-z0-9-]+\.html$/.test(name)) fail(path, "topicSource.pages");
+      return name;
+    });
+  }
+  const batchSize = row.batchSize == null ? 10 : row.batchSize;
+  const minOpen = row.minOpen == null ? 3 : row.minOpen;
+  if (typeof batchSize !== "number" || !Number.isInteger(batchSize) || batchSize < 1 || batchSize > 30) fail(path, "batchSize");
+  if (typeof minOpen !== "number" || !Number.isInteger(minOpen) || minOpen < 1 || minOpen > 20) fail(path, "minOpen");
+  return { mode: "site", pages, batchSize, minOpen };
 }
