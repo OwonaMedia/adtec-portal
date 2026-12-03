@@ -50,7 +50,7 @@ Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (
 | TR_ALLOW_SYNTH_MUSIC | no | allow the generated pad (default: only in test mode) |
 | TR_NDASI_PYTHON, TR_NDASI_SRC | no | read-only NDASI code for the clone voice |
 | TR_GENERIC_VOICE_ENGINE | no (auto) | auto, kokoro, piper, none |
-| TR_PIPER_MODEL_EN, TR_PIPER_MODEL_FR | optional | Piper .onnx paths |
+| TR_PIPER_MODEL_EN, TR_PIPER_MODEL_FR, TR_PIPER_BIN | optional | Piper .onnx paths; binary (default piper on PATH, use the worker venv binary in production) |
 | TR_KOKORO_PYTHON, TR_KOKORO_MODEL, TR_KOKORO_VOICES, TR_KOKORO_VOICE_FR, TR_KOKORO_VOICE_EN | optional | Kokoro |
 | TR_CLONE_TIMEOUT | no (900) | seconds for the clone synthesis |
 | TR_SOCIAL_DIR | no | OM poster scripts dir |

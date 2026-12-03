@@ -1,5 +1,8 @@
 # Changelog: workers/tenant-reels
 
+## 0.1.4 (2026-12-03)
+- Piper: `TR_PIPER_BIN` (venv binary). A public-domain English voice can be configured with `TR_PIPER_MODEL_EN`. No official French Piper voice is CC0/public-domain for the full training chain; `TR_PIPER_MODEL_FR` stays empty until one is approved.
+
 ## 0.1.3 (2026-12-03)
 - Staggered slots (SCHEDULE.md) as timer drop-ins, global lock for the tenants, disabled blog-call units tenant-blog@.
 

@@ -64,6 +64,7 @@ class Config:
     kokoro_voice_en: str = ""  # empty = Kokoro is not used for EN (voice licence not cleared)
     piper_model_en: str = ""
     piper_model_fr: str = ""
+    piper_bin: str = "piper"
     social_dir: str = "/opt/social-campaign"
     fb_page_id: str = ""
     fb_token: str = field(default="", repr=False)
@@ -119,6 +120,7 @@ class Config:
             kokoro_voice_en=g("TR_KOKORO_VOICE_EN"),
             piper_model_en=g("TR_PIPER_MODEL_EN"),
             piper_model_fr=g("TR_PIPER_MODEL_FR"),
+            piper_bin=g("TR_PIPER_BIN", "piper"),
             social_dir=g("TR_SOCIAL_DIR", "/opt/social-campaign"),
             fb_page_id=g("FACEBOOK_PAGE_ID"),
             fb_token=g("FACEBOOK_PAGE_ACCESS_TOKEN"),

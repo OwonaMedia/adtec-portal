@@ -150,3 +150,44 @@ def test_cover_is_opening_frame_with_hook_and_notice():
         t = cover_time(5, total)
         assert t == COVER_T < min(HOOK_SECONDS, LABEL_SECONDS)          # hook and AI notice are visible
         assert t < scene_durations(5, total)[0] - XFADE                  # still inside the first scene
+
+
+def test_piper_uses_configured_binary(tmp_path, monkeypatch):
+    from tenant_reels import voices
+    from tenant_reels.config import Config
+    from tenant_reels.voice_policy import decide_voice
+
+    model = tmp_path / "en.onnx"
+    model.write_bytes(b"x")
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        dest = tmp_path / "v.wav"
+        dest.write_bytes(b"0" * 3000)
+        class R:
+            returncode = 0
+        return R()
+
+    monkeypatch.setattr(voices.subprocess, "run", fake_run)
+    cfg = Config.from_env({"TENANT_ID": "adtec", "TR_GENERIC_VOICE_ENGINE": "piper",
+                           "TR_PIPER_MODEL_EN": str(model), "TR_PIPER_BIN": "/opt/tenant-reels/.venv/bin/piper"})
+    got, why = voices.synthesize(cfg, decide_voice("Someone", "en"), "Someone", "hello world", tmp_path / "v.wav")
+    assert got and why.startswith("ok piper")
+    assert seen["cmd"][0] == "/opt/tenant-reels/.venv/bin/piper"
+
+
+def test_piper_french_missing_even_if_english_model_present(tmp_path, monkeypatch):
+    from tenant_reels import voices
+    from tenant_reels.config import Config
+    from tenant_reels.voice_policy import decide_voice
+
+    model = tmp_path / "en.onnx"
+    model.write_bytes(b"x")
+    def boom(*a, **k):
+        raise AssertionError("piper must not be called without a French model")
+    monkeypatch.setattr(voices.subprocess, "run", boom)
+    cfg = Config.from_env({"TENANT_ID": "adtec", "TR_GENERIC_VOICE_ENGINE": "piper",
+                           "TR_PIPER_MODEL_EN": str(model), "TR_PIPER_MODEL_FR": ""})
+    got, why = voices.synthesize(cfg, decide_voice("Etuge Lovert", "fr"), "Etuge Lovert", "Bonjour", tmp_path / "v.wav")
+    assert got is None and "piper_model_missing" in why
