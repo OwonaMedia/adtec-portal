@@ -1,0 +1,14 @@
+[Unit]
+Description=Tenant reel worker (%i)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Runs as root like the NDASI reels (voice registry and reference clip are root/epub-audiobook only).
+EnvironmentFile=/etc/tenant-reels/%i.env
+WorkingDirectory=/opt/tenant-reels/app
+ExecStart=/usr/bin/flock -n /tmp/tenant_reels_%i.lock /opt/tenant-reels/.venv/bin/python -m tenant_reels run --env-file /etc/tenant-reels/%i.env
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=2400
+MemoryMax=3G

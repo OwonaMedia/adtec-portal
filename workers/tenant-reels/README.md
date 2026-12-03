@@ -1,0 +1,60 @@
+# tenant-reels
+
+Reel worker for the Bauportal tenants (ADTEC `adtec.ndasi.com`, NHY `nhy.ndasi.com`), modelled on the NDASI reels
+(`/opt/ndasi-content`) without touching them. One env file per tenant (`/etc/tenant-reels/<tenant>.env`, mode 600).
+
+```
+python -m tenant_reels check        --env-file /etc/tenant-reels/adtec.env
+python -m tenant_reels run          --env-file ...            # scheduled: quiet guard, GET next, render, (report)
+python -m tenant_reels render-fake  --env-file ... --job fixtures/jobs/en_salomon.json --samples-dir DIR
+```
+
+## Safety defaults
+- `REELS_TEST_MODE=1` is the default and only an explicit `0`/`false` turns it off. In test mode: no post, no public copy, no
+  portal report (unless `TR_REPORT_IN_TEST_MODE=1`), FLUX off, synthetic music fallback allowed.
+- Voice (`voice_policy.py`): `clone_salomon` only if author == "Salomon Owona" AND lang == "en" (consent-gated through the NDASI code,
+  read-only import in a child process). Etuge Lovert and Ronald Akwo Ghong are never cloned. A job cannot choose the mode.
+  Otherwise a neutral AI voice (Piper CC0 model or Kokoro `ff_siwis` for FR; Kokoro EN only if `TR_KOKORO_VOICE_EN` is set after a
+  licence check). Without an engine the reel has music only and the notice reads "AI-generated content (images and music)".
+- AI notice always burned in (first and last 3 s, verified by OCR/pixel check, otherwise the job fails);
+  `is_ai_generated` and `containsSyntheticMedia` always set.
+- Forbidden voice engines (audiobook rule): F5, XTTS, Fish, Edge. Not used here.
+- Quiet window 00:30-07:00 Europe/Berlin is checked in `run`.
+
+## Job (portal -> worker)
+`id`, `lang` (`en`|`fr`), `author`, `title`, `hook`, `script` (voice text), `caption`, `keywords[]`, optional `seconds`, `image_prompt`.
+
+## Result (worker -> portal)
+`status` (`test_rendered`|`rendered`|`posted`|`failed`), `video_url`, `cover_url`, `duration`, `platform_ids`, `error`,
+`is_ai_generated`, `containsSyntheticMedia`, `voice_mode`.
+
+## Environment variables (per tenant)
+| Name | Required | Purpose |
+|---|---|---|
+| TENANT_ID | yes | `adtec` or `nhy` |
+| PORTAL_BASE_URL | yes (run) | portal origin, e.g. https://adtec.ndasi.com |
+| CRON_SECRET | yes (run) | Bearer for `/api/reels/*` |
+| REELS_TEST_MODE | no (default 1) | 1 = never post |
+| TR_REPORT_IN_TEST_MODE | no (0) | send the result to the portal even in test mode |
+| TR_BRAND_NAME, TR_SITE_URL | no | end card text |
+| TR_WORK_DIR | no | work/jobs dir |
+| TR_PUBLIC_DIR, TR_PUBLIC_BASE_URL | live only | public copy of video/cover and its URL |
+| TR_TZ | no (Europe/Berlin) | quiet-hours zone |
+| TR_REEL_SECONDS | no (40) | 30-45 |
+| TR_SCENES | no (5) | 3-8 |
+| TR_ASSET_DIRS | no | colon list of local stock/asset dirs |
+| PEXELS_API_KEY | optional | Pexels stock photos |
+| TR_AI_IMAGES, TR_AI_MAX | no (0 / 1) | FLUX scene on/off, hard cap 1 |
+| CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN | optional | FLUX (costs tokens) |
+| MCP_API_TOKEN, TR_MUSIC_URL, TR_MUSIC_GENRE | live: token required | owona-music on 127.0.0.1:8001 |
+| TR_ALLOW_SYNTH_MUSIC | no | allow the generated pad (default: only in test mode) |
+| TR_NDASI_PYTHON, TR_NDASI_SRC | no | read-only NDASI code for the clone voice |
+| TR_GENERIC_VOICE_ENGINE | no (auto) | auto, kokoro, piper, none |
+| TR_PIPER_MODEL_EN, TR_PIPER_MODEL_FR | optional | Piper .onnx paths |
+| TR_KOKORO_PYTHON, TR_KOKORO_MODEL, TR_KOKORO_VOICES, TR_KOKORO_VOICE_FR, TR_KOKORO_VOICE_EN | optional | Kokoro |
+| TR_CLONE_TIMEOUT | no (900) | seconds for the clone synthesis |
+| TR_SOCIAL_DIR | no | OM poster scripts dir |
+| FACEBOOK_PAGE_ID, FACEBOOK_PAGE_ACCESS_TOKEN, INSTAGRAM_BUSINESS_ACCOUNT_ID | live | Facebook/Instagram |
+| YT_TOKEN_FILE | live, optional | YouTube token file of this tenant |
+| TR_COOLDOWN_HOURS | no (11) | min hours between posts |
+| TR_HTTP_TIMEOUT | no (30) | portal HTTP timeout |

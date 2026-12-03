@@ -1,0 +1,22 @@
+name: tenant-reels
+
+on:
+  pull_request:
+    paths: ["workers/tenant-reels/**", ".github/workflows/tenant-reels.yml"]
+  push:
+    paths: ["workers/tenant-reels/**", ".github/workflows/tenant-reels.yml"]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/tenant-reels
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
