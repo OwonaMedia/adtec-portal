@@ -1,5 +1,14 @@
 # Agenten-Änderungen
 
+## 2026-12-03 – Blog-Job 500 auf Vercel
+
+- Was: `POST /api/jobs/blog` antwortete in Produktion mit HTTP 500 `{ok:false}` nach etwa 80 ms, ohne Datenbank und ohne Modell. Die Funktion las `tenants/<id>/social.json` über `process.cwd()`, und diese Datei fehlte im Serverless-Trace. Konfiguration hängt jetzt am Build-Import aus `generated/`. HTML-Seiten und JSON des gebauten Mandanten stehen in `outputFileTracingIncludes`. Job-Routen loggen Name, Meldung und die ersten Stack-Zeilen ohne Zugangsdaten und antworten mit `{ok:false, error}` (`config`, `database` oder `failed`). Der Themen-Extractor wirft bei fehlenden Seiten nicht. `sslmode=require` auf Port 54323 setzt TLS, ohne beim Lesen der URL zu werfen.
+- Warum: Der Trace der Blog-Route enthielt `config.json`, aber nicht `social.json` und keine HTML-Seiten. `loadSocialConfig` läuft vor dem Datenbankzugriff und hat die fehlende Datei als Ausnahme geworfen. Der Catch hat nur „blog job failed“ geschrieben.
+- Wo: `lib/bundled-tenant.ts`, `lib/job-log.ts`, `next.config.mjs`, `scripts/prepare-tenant.mjs`, `scripts/check-trace.mjs`, `app/api/jobs/`, `app/api/reels/`, `lib/topic-source.ts`, `docs/SOCIAL.md`.
+- Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst.
+- Freigabe: Keine.
+- Status: Pull Request offen, nicht gemergt.
+
 ## 2026-12-03 – Themen aus der eigenen Website
 
 - Was: Blog-Themen kommen aus den HTML-Seiten des Mandanten und aus `knowledge`, mit Hash in `topic_sources`. Der Blog-Job füllt nach, wenn sich eine Quelle ändert oder zu wenig offene Themen da sind. Manuelle Themen bleiben vorrangig. Der KI-Hinweis für Blog und Social ist freigegeben: Englisch „Written by AI, assisted by {author}“, Französisch „Rédigé par une IA, assisté par {author}“. `{author}` wird durch den Autor ersetzt, den die bestehende Rotation diesem Beitrag zuweist. Ein leerer Name sperrt die Veröffentlichung. `DATABASE_URL` mit `sslmode=require` schaltet TLS im Treiber `postgres` ein und behält den Port, auch 443.

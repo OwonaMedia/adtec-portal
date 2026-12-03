@@ -70,17 +70,25 @@ export function hashSections(sections: readonly { heading: string; text: string 
 
 export function extractTenantSources(id: string, cwd: string, pages: readonly string[]): SourcePage[] {
   const out: SourcePage[] = [];
-  for (const page of pages) {
-    if (!PAGE_NAME.test(page)) continue;
-    const path = join(cwd, "tenants", id, "public", page);
-    if (!existsSync(path)) continue;
-    const sections = extractHtmlSections(readFileSync(path, "utf8")).map((section) => ({
-      key: `site:${page}`,
-      heading: section.heading,
-      text: section.text,
-    }));
-    if (!sections.length) continue;
-    out.push({ key: `site:${page}`, hash: hashSections(sections), sections });
+  try {
+    for (const page of pages) {
+      try {
+        if (typeof page !== "string" || !PAGE_NAME.test(page)) continue;
+        const path = join(cwd, "tenants", id, "public", page);
+        if (!existsSync(path)) continue;
+        const sections = extractHtmlSections(readFileSync(path, "utf8")).map((section) => ({
+          key: `site:${page}`,
+          heading: section.heading,
+          text: section.text,
+        }));
+        if (!sections.length) continue;
+        out.push({ key: `site:${page}`, hash: hashSections(sections), sections });
+      } catch {
+        // Eine fehlende oder unlesbare Seite lässt die übrigen Quellen stehen.
+      }
+    }
+  } catch {
+    return [];
   }
   return out;
 }

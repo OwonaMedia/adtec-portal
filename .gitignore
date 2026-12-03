@@ -7,7 +7,9 @@ __pycache__/
 next-env.d.ts
 *.tsbuildinfo
 
-# Beim Build aus tenants/<id>/public kopiert. Quelle bleibt im Mandantenordner.
+# Beim Build aus tenants/<id>/ kopiert. Quelle bleibt im Mandantenordner.
+/generated
+
 /public/about.html
 /public/assets
 /public/blog

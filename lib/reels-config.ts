@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readTenantFile } from "./bundled-tenant";
 import { REEL_PLATFORMS, type ReelPlatform } from "./reels-gate";
 
 export type ReelsConfig = {
@@ -50,9 +49,13 @@ function pair(raw: unknown, path: string, field: string, min: number, max: numbe
 export function loadReelsConfig(id: string, cwd = process.cwd()): ReelsConfig {
   const known = cache.get(id);
   if (known) return known;
-  const path = join(cwd, "tenants", id, "reels.json");
-  if (!existsSync(path)) fail(path, "Datei fehlt");
-  const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  const path = `tenants/${id}/reels.json`;
+  let raw: Record<string, unknown>;
+  try {
+    raw = readTenantFile(id, "reels.json", cwd) as Record<string, unknown>;
+  } catch {
+    fail(path, "Datei fehlt");
+  }
   if (typeof raw.enabled !== "boolean") fail(path, "enabled");
 
   const platformsRaw = raw.platforms;

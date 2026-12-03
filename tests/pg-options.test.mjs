@@ -31,6 +31,20 @@ test("der Treiber liest sslmode=require auch ohne gesetzte ssl-Option", async ()
   }
 });
 
+test("sslmode=require auf Port 54323 wirft beim Lesen nicht", async () => {
+  const url = "postgres://app:s3cret-token@127.0.0.1:54323/portal?sslmode=require";
+  const options = appOptions(url, { max: 1, connect_timeout: 1, idle_timeout: 0 });
+  assert.equal(options.ssl, "require");
+  assert.equal(scriptOptions(url, { max: 1 }).ssl, "require");
+  const sql = postgres(url, options);
+  try {
+    assert.equal(sql.options.ssl, "require");
+    assert.deepEqual(sql.options.port, [54323]);
+  } finally {
+    await sql.end({ timeout: 1 });
+  }
+});
+
 test("ohne sslmode bleibt die Verbindung ohne TLS-Zwang", () => {
   const url = "postgres://app:secret@127.0.0.1:5432/portal";
   assert.equal(appOptions(url, { max: 1 }).ssl, undefined);

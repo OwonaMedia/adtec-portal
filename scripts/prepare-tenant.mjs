@@ -1,4 +1,4 @@
-import { cpSync, existsSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readTenantId } from "./tenant-id.mjs";
@@ -17,6 +17,11 @@ export function prepareTenant(env = process.env, cwd = process.cwd()) {
   const dest = join(cwd, "public");
   for (const name of GENERATED_PUBLIC) rmSync(join(dest, name), { recursive: true, force: true });
   cpSync(src, dest, { recursive: true });
+  const generated = join(cwd, "generated");
+  mkdirSync(generated, { recursive: true });
+  for (const name of ["config.json", "social.json", "reels.json"]) {
+    cpSync(join(cwd, "tenants", id, name), join(generated, name));
+  }
   return id;
 }
 

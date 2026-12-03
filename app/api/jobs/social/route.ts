@@ -1,4 +1,5 @@
 import { cronGate } from "@/lib/cron-auth";
+import { logJobError } from "@/lib/job-log";
 import { runSocialJob } from "@/lib/social-service";
 
 export const dynamic = "force-dynamic";
@@ -8,9 +9,9 @@ async function run(req: Request) {
   if (denied) return denied;
   try {
     return Response.json(await runSocialJob(process.env));
-  } catch {
-    console.error("social job failed");
-    return Response.json({ ok: false }, { status: 500 });
+  } catch (error) {
+    const code = logJobError("social job failed", error);
+    return Response.json({ ok: false, error: code }, { status: 500 });
   }
 }
 
