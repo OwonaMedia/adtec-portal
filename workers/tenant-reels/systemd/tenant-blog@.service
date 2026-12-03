@@ -1,0 +1,12 @@
+[Unit]
+Description=Tenant blog job call (%i): POST /api/jobs/blog (the job itself runs in the portal)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Portal origin from the tenant env file, secret from /etc/portal-cron/<tenant>.env (600, root): CRON_SECRET only.
+EnvironmentFile=/etc/tenant-reels/%i.env
+EnvironmentFile=-/etc/portal-cron/%i.env
+ExecStart=/bin/bash -c 'test -n "$CRON_SECRET" -a -n "$PORTAL_BASE_URL" || { echo "not configured"; exit 0; }; printf "header = \\"Authorization: Bearer %%s\\"\\n" "$CRON_SECRET" | curl -sS -K - -X POST -o /dev/null -w "blog job HTTP %%{http_code}\\n" --max-time 600 "$PORTAL_BASE_URL/api/jobs/blog"'
+Nice=10
+TimeoutStartSec=700

@@ -1,0 +1,9 @@
+[Unit]
+Description=Tenant blog slot (%i), slot from slots/blog-<tenant>.conf (staggered)
+
+[Timer]
+Persistent=false
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target

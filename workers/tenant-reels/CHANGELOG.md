@@ -1,5 +1,11 @@
 # Changelog: workers/tenant-reels
 
+## 0.1.3 (2026-12-03)
+- Staggered slots (SCHEDULE.md) as timer drop-ins, global lock for the tenants, disabled blog-call units tenant-blog@.
+
+## 0.1.2 (2026-12-03)
+- Cover and layout like the NDASI/OM reels: cover = opening frame with hook (lower third, first 4.2 s) and AI notice box on top; only the end card branding is per tenant.
+
 ## 0.1.1 (2026-12-03)
 - Fix: cover frame is taken mid-scene (not inside a crossfade).
 

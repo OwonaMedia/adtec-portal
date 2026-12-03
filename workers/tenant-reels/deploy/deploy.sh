@@ -5,6 +5,7 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=/opt/tenant-reels
 mkdir -p "$ROOT"/{app,work,assets/_shared,assets/adtec,assets/nhy} /etc/tenant-reels
+install -d -m 700 /etc/portal-cron
 rsync -a --delete --exclude tests --exclude .pytest_cache --exclude __pycache__ "$SRC/tenant_reels" "$SRC/fixtures" "$SRC/env" "$SRC/README.md" "$SRC/CHANGELOG.md" "$ROOT/app/"
 [ -d "$ROOT/.venv" ] || python3 -m venv "$ROOT/.venv"     # worker is stdlib-only
 for t in adtec nhy; do
@@ -12,6 +13,11 @@ for t in adtec nhy; do
   [ -e "$f" ] || { install -m 600 -o root -g root "$SRC/env/$t.env.example" "$f"; }
   chmod 600 "$f"
 done
-install -m 644 "$SRC/systemd/tenant-reels@.service" "$SRC/systemd/tenant-reels@.timer" /etc/systemd/system/
+install -m 644 "$SRC/systemd/tenant-reels@.service" "$SRC/systemd/tenant-reels@.timer" "$SRC/systemd/tenant-blog@.service" "$SRC/systemd/tenant-blog@.timer" /etc/systemd/system/
+for t in adtec nhy; do
+  mkdir -p /etc/systemd/system/tenant-reels@$t.timer.d /etc/systemd/system/tenant-blog@$t.timer.d
+  install -m 644 "$SRC/systemd/slots/$t.conf" /etc/systemd/system/tenant-reels@$t.timer.d/slots.conf
+  install -m 644 "$SRC/systemd/slots/blog-$t.conf" /etc/systemd/system/tenant-blog@$t.timer.d/slots.conf
+done
 systemctl daemon-reload
 echo "deployed; units are not enabled"
