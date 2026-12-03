@@ -80,6 +80,25 @@ export function withNotice(text: string, notice: string): string {
   return `${body}\n\n${notice}`;
 }
 
+// {author} wird durch den Namen ersetzt, den die Rotation diesem Beitrag zugewiesen hat.
+// Ein leerer Name oder ein übrig gebliebenes Platzhalterzeichen ergibt einen leeren Hinweis, und das Tor lehnt ab.
+export function noticeForAuthor(template: string, authorName: string): string {
+  const name = authorName.trim();
+  if (!name) return "";
+  if (/[\r\n]/.test(name) || name.includes("{") || name.includes("}")) return "";
+  const notice = template.replaceAll("{author}", name).trim();
+  if (!notice || notice.includes("{author}")) return "";
+  return notice;
+}
+
+export function applyAuthorNotice(text: string, template: string, authorName: string): string {
+  const notice = noticeForAuthor(template, authorName);
+  let body = text ?? "";
+  const raw = template.trim();
+  if (raw.includes("{author}")) body = body.split(raw).join(" ");
+  return withNotice(body, notice);
+}
+
 export function normalizeCaption(caption: string, notice: string): string {
   let text = caption.toLowerCase();
   if (notice) text = text.split(notice.toLowerCase()).join(" ");
@@ -153,6 +172,7 @@ export function gateCaption(input: {
   if (!caption.trim()) push(reasons, "empty");
   if (!notice) push(reasons, "notice");
   else if (caption.trim() && !caption.includes(notice)) push(reasons, "notice");
+  if (caption.includes("{author}")) push(reasons, "notice");
   if (caption.trim() && notice && caption.trim().length < notice.length + 20) push(reasons, "thin");
   if (input.platform === "pinterest" && caption.trim()) {
     const parts = pinterestParts(caption);

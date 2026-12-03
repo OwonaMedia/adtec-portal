@@ -4,7 +4,7 @@ import { tenantIdFrom } from "@/lib/tenant";
 import { currentUser } from "@/lib/session";
 import { redirect } from "next/navigation";
 import Shell from "@/components/Shell";
-import { blockArticle, blockPost, blockReelPost, createTopic, retryArticle, retryPost, retryReelPost, retryTopic } from "./actions";
+import { blockArticle, blockPost, blockReelPost, createTopic, reloadTopics, retryArticle, retryPost, retryReelPost, retryTopic } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,8 @@ const COPY = {
     block: "Block", retry: "Retry", none: "No entries.", ok: "Done.", err: "Not saved: ",
     reopen: "Queue again", unpublish: "Unpublish",
     reels: "Reels", posts: "Posts", voice: "Voice", preview: "Preview",
+    origin: "Origin", source: "Source", reload: "Reload topics from the website",
+    noLlm: "No model key, so no new topics were written.",
   },
   fr: {
     h: "Contenus", lead: "Les textes générés passent un contrôle qui refuse en cas de doute, puis peuvent être publiés automatiquement. Cette page n'envoie rien toute seule.",
@@ -26,6 +28,8 @@ const COPY = {
     block: "Bloquer", retry: "Réessayer", none: "Aucune entrée.", ok: "Fait.", err: "Non enregistré : ",
     reopen: "Remettre en file", unpublish: "Retirer",
     reels: "Reels", posts: "Textes", voice: "Voix", preview: "Aperçu",
+    origin: "Origine", source: "Source", reload: "Recharger les sujets depuis le site",
+    noLlm: "Pas de clé de modèle, donc aucun nouveau sujet.",
   },
 } as const;
 
@@ -100,7 +104,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const tab = query.tab === "reels" ? "reels" : "posts";
   const cfg = loadSocialConfig(tenantIdFrom());
   const sql = db();
-  const topics = await sql`select id, title, category_slug, status, note, created_at from content_topics order by created_at desc limit 20`;
+  const topics = await sql`select id, title, category_slug, status, note, source, source_key, created_at from content_topics order by created_at desc limit 20`;
   const posts = await sql`select id, slug, lang, title, status, author_name, author_role, gate_result, published_at, created_at
     from blog_posts order by created_at desc limit 40`;
   const social = await sql`select id, platform, lang, status, author_name, author_role, left(caption, 240) as caption,
@@ -109,7 +113,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   const reels = await sql`select id, lang, status, author_name, author_role, voice_mode, script, video_url, cover_url,
       gate_result, error, scheduled_at, published_at, created_at
     from reels order by created_at desc limit 40`;
-  const done = ["saved", "blocked", "gated", "rejected", "draft", "published", "planned"].includes(message);
+  const done = ["saved", "blocked", "gated", "rejected", "draft", "published", "planned", "refreshed"].includes(message);
 
   return (
     <Shell user={user} active="content">
@@ -119,7 +123,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         <a href="/content">{copy.posts}</a>
         <a href="/content?tab=reels">{copy.reels}</a>
       </p>
-      {message ? <p className={done ? "muted" : "error"} role="status">{done ? copy.ok : `${copy.err}${message}`}</p> : null}
+      {message ? <p className={done || message === "no-llm" ? "muted" : "error"} role="status">{message === "no-llm" ? copy.noLlm : done ? copy.ok : `${copy.err}${message}`}</p> : null}
 
       {tab === "reels" ? (
         <>
@@ -159,6 +163,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
 
       {tab === "posts" ? <>
       <h2>{copy.topics}</h2>
+      {owner ? <form action={reloadTopics}><button className="secondary" type="submit">{copy.reload}</button></form> : null}
       {owner ? (
         <form action={createTopic} className="card">
           <label htmlFor="topic-title">{copy.title}</label>
@@ -174,11 +179,12 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
       ) : null}
       {topics.length === 0 ? <p className="muted">{copy.none}</p> : (
         <table>
-          <thead><tr><th>{copy.title}</th><th>{copy.status}</th><th>{copy.when}</th><th></th></tr></thead>
+          <thead><tr><th>{copy.title}</th><th>{copy.origin}</th><th>{copy.status}</th><th>{copy.when}</th><th></th></tr></thead>
           <tbody>
             {topics.map((topic) => (
               <tr key={topic.id}>
-                <td>{topic.title}<div className="muted small">{topic.category_slug}{topic.note ? ` · ${topic.note}` : ""}</div></td>
+                <td>{topic.title}<div className="muted small">{topic.category_slug}{topic.source_key ? ` · ${topic.source_key}` : ""}{topic.note ? ` · ${topic.note}` : ""}</div></td>
+                <td>{topic.source}</td>
                 <td>{topic.status}</td>
                 <td>{when(topic.created_at, lang)}</td>
                 <td>{owner && topic.status === "error" ? (

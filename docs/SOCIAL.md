@@ -42,23 +42,27 @@ Ein Beitrag, der eine Regel verfehlt, wird als `rejected` gespeichert, mit den G
 
 Obergrenzen: Facebook 5000 Zeichen und 10 Hashtags, Instagram 2200 und 30, LinkedIn 3000 und 5, YouTube 5000 und 15, TikTok 2200 und 5, Pinterest Titel 100 und Beschreibung 500 und 20 Hashtags.
 
-Der Hinweistext steht in `aiNotice` und ist mit `aiNoticeReview` als `TODO_OWNER_REVIEW` markiert. Er ist kurz und sachlich, kein Rechtstext. Der Eigentümer soll ihn prüfen, bevor der Versand live geht.
+Der Hinweistext steht in `aiNotice`. Der Eigentümer hat ihn am 2026-12-03 freigegeben (`aiNoticeReview`: `approved 2026-12-03`). Englisch: `Written by AI, assisted by {author}`. Französisch: `Rédigé par une IA, assisté par {author}`. `{author}` wird beim Speichern durch den Namen ersetzt, den `nextAuthor` diesem Beitrag zuweist. Beim Blog gilt derselbe Autor für beide Sprachen. Bei Social trägt jede Zeile ihren eigenen Autor, und der spätere Tor-Lauf liest `author_name`. Der ausgefüllte Satz liegt im Artikel in `body_md` und `body_html`; die Blogseite zeigt `body_html`. Ist der Name leer, bleibt der Hinweis leer, das Tor setzt `notice` und es wird nichts veröffentlicht. Ein stehen gebliebenes `{author}` fällt ebenfalls durch. Reel-Unterschriften lesen dieses Feld nicht; sie stehen in `reels.json` und tragen weiter `TODO_OWNER_REVIEW`.
 
 ## Autoren
 
 `authors` ist eine Liste. Der erste Eintrag ist Salomon Owona mit `https://ndasi.com`. Der zweite ist der Geschäftsführer aus dem Impressum, mit Rolle und ohne erfundene URL. `authorNote` trägt `TODO_OWNER_CONFIRM`.
 
-Blog: ein Artikel in Englisch und Französisch bekommt denselben Autor. Der nächste Artikel nimmt den anderen Namen. Social: jeder einzelne Beitrag wechselt weiter, ausgehend vom zuletzt gespeicherten Autor. Der Name liegt auf `blog_posts` und `social_posts` und erscheint auf `/blog` und im JSON-LD `Article`.
+Blog: ein Artikel in Englisch und Französisch bekommt denselben Autor. Der nächste Artikel nimmt den anderen Namen. Social: jeder einzelne Beitrag wechselt weiter, ausgehend vom zuletzt gespeicherten Autor. Der Name liegt auf `blog_posts` und `social_posts` und erscheint auf `/blog` und im JSON-LD `Article`. Derselbe Name füllt `{author}` im Hinweis dieser Zeile.
 
 ## Blog und Jobs
 
 Öffentlich: `/blog`, `/blog/{slug}?lang=en|fr`, `/feed.xml`, JSON-LD, hreflang `en`/`fr`. Die Sitemap unter `/sitemap.xml` hängt veröffentlichte Beiträge an die bestehende Datei an. Ältere statische Artikel bleiben unter `/blog.html`.
 
+`topicSource` in `tenants/<id>/social.json` hat `mode` `site`, eine optionale Seitenliste `pages`, `batchSize` (Standard 10) und `minOpen` (Standard 3). Der Job liest die genannten HTML-Dateien unter `tenants/<id>/public/` (Standard: Start, Leistungen, Über uns, FAQ, Projekte) und die aktiven Einträge der Tabelle `knowledge`. Pro Quelle liegt ein Hash in `topic_sources`. Ändert sich ein Hash, fällt eine Quelle weg, oder sind weniger als `minOpen` Themen offen, schlägt das Modell neue Themen vor. Ohne `DEEPSEEK_API_KEY` passiert dabei nichts und der Job antwortet weiter mit 200. Neue Zeilen haben `source` `site` und `source_key`. Ein offenes Thema, dessen Seite verschwunden oder geändert ist, wird `stale`. Manuelle Themen aus `/content` bleiben `manual` und werden zuerst genommen. Der Eigentümer kann dort „Themen neu aus Website laden“.
+
 `/api/jobs/blog` erzeugt aus dem nächsten offenen Thema den Artikel und die Bildunterschriften. `/api/jobs/social` prüft die Warteschlange und versendet fällige Beiträge in den Sendezeiten aus `postingSlots` (`Europe/Berlin`). Beide verlangen denselben `Authorization: Bearer` mit `CRON_SECRET` wie `/api/jobs/deliver`. Fehlt `CRON_SECRET`, ist die Antwort 503. Kein Vercel-Cron. Beispiel: `docs/CRON-CONTABO.md` und `ops/contabo/crontab.example`. Am Server wird nichts eingerichtet, solange Firmin das nicht freigibt.
+
+`DATABASE_URL` darf `?sslmode=require` tragen. Der Treiber `postgres` öffnet dann TLS und behält den Port aus der URL, auch 443. `sslmode=require` prüft das Zertifikat nicht (wie libpq). Details: `docs/TENANTS.md`.
 
 ## Offen für den Eigentümer
 
-- `TODO_OWNER_CONFIRM` an der Autorenliste und `TODO_OWNER_REVIEW` am KI-Hinweis.
+- `TODO_OWNER_CONFIRM` an der Autorenliste. Der Blog- und Social-Hinweis ist am 2026-12-03 freigegeben. Die Reel-Hinweise in `reels.json` tragen weiter `TODO_OWNER_REVIEW`.
 - Platzhalter `TODO_` für Seiten, Kanäle und das Pinterest-Board durch die echten öffentlichen IDs ersetzen.
 - Variablen je Plattform setzen. `SOCIAL_ENABLED` bleibt aus und `SOCIAL_TEST_MODE` an, bis ein Probelauf in der Übersicht geprüft ist.
 - YouTube und TikTok brauchen eine Video-URL. Das generierte Bild geht an Facebook, Instagram und Pinterest.

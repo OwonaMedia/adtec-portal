@@ -17,13 +17,19 @@
   ],
   "authorNote": "TODO_OWNER_CONFIRM: rotation between the agency author and the managing director named in the impressum.",
   "aiNotice": {
-    "en": "Generated with AI.",
-    "fr": "Généré avec une IA."
+    "en": "Written by AI, assisted by {author}",
+    "fr": "Rédigé par une IA, assisté par {author}"
   },
-  "aiNoticeReview": "TODO_OWNER_REVIEW",
+  "aiNoticeReview": "approved 2026-12-03",
   "timezone": "Europe/Berlin",
   "postingSlots": ["09:00", "13:00", "17:30"],
   "bannedWords": ["casino", "crypto"],
+  "topicSource": {
+    "mode": "site",
+    "pages": ["index.html", "services.html", "about.html", "faq.html", "portfolio.html"],
+    "batchSize": 10,
+    "minOpen": 3
+  },
   "platforms": {
     "facebook": {
       "handle": "TODO_FACEBOOK_PAGE",

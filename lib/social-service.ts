@@ -1,12 +1,13 @@
 import postgres from "postgres";
 import { nextAuthor } from "./authors";
-import { hostsFromSite, gateArticle, gateCaption, withNotice } from "./caption-gate";
+import { applyAuthorNotice, hostsFromSite, gateArticle, gateCaption, noticeForAuthor } from "./caption-gate";
 import { completeJson, draftFromModel, generateImage, generationPrompt, imagesConfigured, llmConfigured } from "./content-gen";
 import { renderMarkdown, slugify } from "./markdown";
 import { loadSocialConfig, type SocialConfig } from "./social-config";
 import { publishPost } from "./social-adapters";
 import { isSocialLang, PLATFORMS, type SocialLang } from "./social-env";
 import { attachReels } from "./reels-service";
+import { refreshSiteTopics } from "./topic-refresh";
 import { upcomingSlots } from "./slots";
 import { db } from "./db";
 import { loadTenant, tenantIdFrom } from "./tenant";
@@ -50,12 +51,21 @@ async function freshSlug(sql: postgres.Sql | postgres.TransactionSql, title: str
 export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<Record<string, unknown>> {
   const tenantId = tenantIdFrom(env);
   const cfg = loadSocialConfig(tenantId);
-  if (!llmConfigured(env)) return { ok: true, generated: 0, llm: "not_configured" };
-  if (!hasDatabase(env)) return { ok: true, generated: 0, llm: "no_database" };
+  if (!hasDatabase(env)) return { ok: true, generated: 0, llm: llmConfigured(env) ? "no_database" : "not_configured" };
+  let listed = { inserted: 0, stale: 0, llm: "fresh" };
+  try {
+    listed = await refreshSiteTopics(env);
+  } catch {
+    console.error("topic refresh failed");
+  }
+  if (!llmConfigured(env)) return { ok: true, generated: 0, llm: "not_configured", topics: listed.inserted, stale: listed.stale };
   const brand = loadTenant(tenantId);
   const sql = db();
   await syncAccounts(sql, cfg);
-  const topics = await sql`select id, title, brief, category_slug from content_topics where status = 'open' order by created_at asc limit 1`;
+  const topics = await sql`select id, title, brief, category_slug from content_topics
+    where status = 'open'
+    order by case when source = 'manual' then 0 else 1 end, created_at asc
+    limit 1`;
   if (!topics.length) return { ok: true, generated: 0, llm: "ready" };
   const topic = topics[0];
   const categoryHint = cfg.categories.some((category) => category.slug === topic.category_slug) ? String(topic.category_slug) : "";
@@ -90,9 +100,10 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       const hosts = hostsFromSite(brand.siteUrl);
       for (const lang of cfg.languages) {
         const post = draft.blog[lang];
-        const bodyMd = withNotice(post.bodyMd, cfg.aiNotice[lang]);
+        const notice = noticeForAuthor(cfg.aiNotice[lang], blogAuthor.name);
+        const bodyMd = applyAuthorNotice(post.bodyMd, cfg.aiNotice[lang], blogAuthor.name);
         const gate = gateArticle({
-          lang, text: `${post.title}\n${bodyMd}`, aiNotice: cfg.aiNotice[lang],
+          lang, text: `${post.title}\n${bodyMd}`, aiNotice: notice,
           bannedWords: cfg.bannedWords, linkPolicy: cfg.linkPolicy, ownHosts: hosts,
         });
         const status = gate.ok ? "published" : "draft";
@@ -127,7 +138,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
         for (const lang of cfg.languages) {
           const author = nextAuthor(cfg.authors, lastName);
           lastName = author.name;
-          const caption = withNotice(draft.captions[platform][lang], cfg.aiNotice[lang]);
+          const caption = applyAuthorNotice(draft.captions[platform][lang], cfg.aiNotice[lang], author.name);
           const media = platform === "facebook" || platform === "instagram" || platform === "pinterest" ? cover : null;
           await tx`insert into social_posts (
             platform, lang, caption, media_url, status, scheduled_at, author_name, author_url, author_role, blog_post_id, topic_id
@@ -160,12 +171,12 @@ export async function runSocialJob(env: NodeJS.ProcessEnv = process.env): Promis
   const sql = db();
   await syncAccounts(sql, cfg);
   const hosts = hostsFromSite(brand.siteUrl);
-  const queued = await sql`select id, platform, lang, caption from social_posts where status = 'queued' order by created_at asc limit 40`;
+  const queued = await sql`select id, platform, lang, caption, author_name from social_posts where status = 'queued' order by created_at asc limit 40`;
   let gated = 0;
   let rejected = 0;
   for (const post of queued) {
     const lang = String(post.lang);
-    const notice = isSocialLang(lang) ? cfg.aiNotice[lang] : "";
+    const notice = isSocialLang(lang) ? noticeForAuthor(cfg.aiNotice[lang], String(post.author_name ?? "")) : "";
     const recent = await sql`select caption from social_posts
       where platform = ${post.platform} and lang = ${post.lang} and id <> ${post.id}
         and status in ('queued', 'gated', 'published')
@@ -227,7 +238,7 @@ export async function addTopic(input: { title: string; brief: string; category: 
   if (title.length < 8 || title.length > 160) return "title";
   if (brief.length > 500) return "brief";
   if (!cfg.categories.some((category) => category.slug === input.category)) return "category";
-  await db()`insert into content_topics (title, brief, category_slug) values (${title}, ${brief || null}, ${input.category})`;
+  await db()`insert into content_topics (title, brief, category_slug, source) values (${title}, ${brief || null}, ${input.category}, 'manual')`;
   return "saved";
 }
 
@@ -251,7 +262,7 @@ export async function retrySocialPost(id: string, env: NodeJS.ProcessEnv = proce
   if (!UUID.test(id)) return "id";
   const cfg = loadSocialConfig(tenantIdFrom(env));
   const brand = loadTenant(tenantIdFrom(env));
-  const rows = await db()`select id, platform, lang, caption, status from social_posts where id = ${id}`;
+  const rows = await db()`select id, platform, lang, caption, status, author_name from social_posts where id = ${id}`;
   if (!rows.length) return "missing";
   if (rows[0].status === "published") return "published";
   const lang = String(rows[0].lang);
@@ -263,7 +274,7 @@ export async function retrySocialPost(id: string, env: NodeJS.ProcessEnv = proce
     platform: String(rows[0].platform),
     lang,
     caption: String(rows[0].caption),
-    aiNotice: isSocialLang(lang) ? cfg.aiNotice[lang] : "",
+    aiNotice: isSocialLang(lang) ? noticeForAuthor(cfg.aiNotice[lang], String(rows[0].author_name ?? "")) : "",
     bannedWords: cfg.bannedWords,
     linkPolicy: cfg.linkPolicy,
     ownHosts: hostsFromSite(brand.siteUrl),
@@ -290,11 +301,14 @@ export async function republishBlog(id: string, env: NodeJS.ProcessEnv = process
   const rows = await db()`select id, lang, title, slug, body_md, status, author_name, author_url, author_role from blog_posts where id = ${id}`;
   if (!rows.length) return "missing";
   const lang = String(rows[0].lang);
-  const body = withNotice(String(rows[0].body_md), isSocialLang(lang) ? cfg.aiNotice[lang] : "");
+  const authorName = String(rows[0].author_name ?? "");
+  const template = isSocialLang(lang) ? cfg.aiNotice[lang] : "";
+  const notice = noticeForAuthor(template, authorName);
+  const body = applyAuthorNotice(String(rows[0].body_md), template, authorName);
   const gate = gateArticle({
     lang,
     text: `${rows[0].title}\n${body}`,
-    aiNotice: isSocialLang(lang) ? cfg.aiNotice[lang] : "",
+    aiNotice: notice,
     bannedWords: cfg.bannedWords,
     linkPolicy: cfg.linkPolicy,
     ownHosts: hostsFromSite(brand.siteUrl),

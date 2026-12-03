@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-03 – Themen aus der eigenen Website
+
+- Was: Blog-Themen kommen aus den HTML-Seiten des Mandanten und aus `knowledge`, mit Hash in `topic_sources`. Der Blog-Job füllt nach, wenn sich eine Quelle ändert oder zu wenig offene Themen da sind. Manuelle Themen bleiben vorrangig. Der KI-Hinweis für Blog und Social ist freigegeben: Englisch „Written by AI, assisted by {author}“, Französisch „Rédigé par une IA, assisté par {author}“. `{author}` wird durch den Autor ersetzt, den die bestehende Rotation diesem Beitrag zuweist. Ein leerer Name sperrt die Veröffentlichung. `DATABASE_URL` mit `sslmode=require` schaltet TLS im Treiber `postgres` ein und behält den Port, auch 443.
+- Warum: Die Liste soll den eigenen Leistungen folgen und sich mit der Website ändern, statt fest im Seed zu stehen. Der Eigentümer hat den Hinweis am 3. Dez 2026 freigegeben. Die Datenbank auf Contabo spricht TLS auf Port 443.
+- Wo: `migrations/0023_topic_sources.sql`, `lib/topic-source.ts`, `lib/topic-refresh.ts`, `lib/caption-gate.ts`, `lib/db.ts`, `scripts/pg-options.mjs`, `tenants/*/social.json`, `docs/SOCIAL.md`, `docs/TENANTS.md`, `/content`.
+- Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Variablen angefasst.
+- Freigabe: KI-Hinweis `approved 2026-12-03`. Die Autorenliste trägt weiter `TODO_OWNER_CONFIRM`. Die Reel-Hinweise in `reels.json` sind ein eigenes Feld und bleiben `TODO_OWNER_REVIEW`.
+- Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/7
+
 ## 2026-12-03 – Reels
 
 - Was: Tabelle `reels`, Planer nach einem veröffentlichten Blogartikel, Stimmregel, Tor für Kurzvideos, Worker-API `GET /api/reels/next` und `POST /api/reels/:id/result`, Reiter unter `/content`, `tenants/<id>/reels.json`. Rendern bleibt auf dem Contabo-Worker.

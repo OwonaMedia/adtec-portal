@@ -26,7 +26,9 @@ test("beide Social-Dateien laden, mit Rotation und ohne fremden Namen", () => {
     assert.deepEqual(social.languages, ["en", "fr"]);
     assert.equal(social.timezone, "Europe/Berlin");
     assert.equal(social.linkPolicy, "own-site");
-    assert.ok(social.aiNoticeReview.includes("TODO_OWNER_REVIEW"));
+    assert.equal(social.aiNotice.en, "Written by AI, assisted by {author}");
+    assert.equal(social.aiNotice.fr, "Rédigé par une IA, assisté par {author}");
+    assert.equal(social.aiNoticeReview, "approved 2026-12-03");
     assert.ok(social.authorNote.includes("TODO_OWNER_CONFIRM"));
     assert.equal(social.authors[0].name, "Salomon Owona");
     assert.equal(social.authors[0].url, "https://ndasi.com");
