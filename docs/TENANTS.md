@@ -1,0 +1,56 @@
+# Kern und Mandanten
+
+Dieses Repo ist die versionierte Vorlage (Rohling). Jeder Mandant ist ein eigenes Vercel-Projekt aus demselben Repo, mit eigener `DATABASE_URL`, eigenem Datenbankbenutzer und eigenen Schlüsseln. Es gibt keine gemeinsame Tabelle für Mandantendaten. `TENANT_ID` wählt den Ordner `tenants/<id>/`. Fehlt sie oder ist der Ordner unbekannt, bricht der Build ab.
+
+## Was zum Kern gehört
+
+Dashboard, Aufgaben, Genehmigungen, Budget, Risiken, Bautagebuch, Dokumente, Nachrichten, Team, Codesystem, Assistent, Telegram-, Messenger- und WhatsApp-Bot, Versandjob. Der Bot-Code ist gemeinsam. Token und Webhook-Geheimnis stehen nur in den Umgebungsvariablen des jeweiligen Projekts, nie in Git. Die Konfiguration nennt nur die Variablennamen für die öffentlichen Bot-Nutzernamen (`TELEGRAM_BOT_USERNAME`, `MESSENGER_PAGE_USERNAME`).
+
+## Was zum Mandanten gehört
+
+`tenants/<id>/config.json`: Anzeigename, Firma, Domain, Farben, aktive Module, Rollen-Overrides, Bot-Variablennamen, alle abweichenden Texte auf Englisch und Französisch. Französisch steht als fertiger Satz in der Datei. Ein Name, der mit einem Konsonanten beginnt, darf nicht per Ersetzung hinter `qu'` oder `d'` geraten; der Lader lehnt das ab.
+
+`tenants/<id>/public/`: Logo, CSS, Landing, Blog, Impressum, Robots, Sitemap. `scripts/prepare-tenant.mjs` kopiert das nach `public/` und löscht vorher die Kopie des vorigen Mandanten. Die Datenschutzseiten `public/privacy.html` und `public/privacy-fr.html` sind gemeinsam und bleiben Platzhalter. Impressum und Datenschutz sind Entwürfe mit sichtbaren Platzhaltern. Hier werden keine Rechtstexte ergänzt. Kontaktangaben aus der bestehenden Website liegen nur in diesen HTML-Dateien, nicht in `config.json` und nicht in Seeds.
+
+`tenants/<id>/seeds/`: Wissens-Seeds. `tenants/<id>/docs/`: Dossier und Projektkarte.
+
+Beide vorhandenen Mandanten nutzen das Kundennummern-Präfix `ADT`, weil Migration `0016` das als Default gesetzt hat und beide Datenbanken das schon verwenden. Ein anderes Präfix braucht eine neue Migration nur für diese Datenbank; die Konfiguration muss dasselbe Präfix tragen, sonst erkennt der Assistent die Nummer nicht.
+
+## Neuen Mandanten anlegen
+
+1. Ordner `tenants/<id>/` mit `config.json`, `public/` und `seeds/` anlegen. `<id>` ist kleingeschrieben, beginnt mit einem Buchstaben. Keine Telefonnummern, keine Kundennamen, keine Ausweisdaten, keine Tokens in Konfiguration, Seeds oder Logs. Testdaten bleiben erkennbar erfunden (`example.test`).
+2. Texte in `en` und `fr` vollständig schreiben, nicht aus einem anderen Mandanten ersetzen.
+3. Eigenes Vercel-Projekt, eigene Datenbank, eigener Datenbankbenutzer mit Rechten nur auf diese Datenbank, eigene `TENANT_ID`, `DATABASE_URL` und Bot-Geheimnisse. Kein gemeinsames `.env`.
+4. `TENANT_ID=<id> npm run build` und `TENANT_ID=<id> npm test`.
+5. Cron erst nach dem Plan prüfen (unten). Livegang, DNS, neue Schlüssel und Echtdaten bleiben freigabepflichtig. Bis die offenen Nachweislücken unten geschlossen sind: blockiert, kein Livegang.
+
+## Migrationen
+
+`scripts/migrate.mjs` führt `migrations/*.sql` der Reihe nach aus und merkt sich in `schema_migrations` nur den Dateinamen, ohne Prüfsumme. Eine schon eingetragene Datei läuft nie wieder, auch wenn sich der Text ändert. Deshalb bleiben die historischen Nummern `0001` bis `0020` stehen. Die Wissens-Inserts aus `0013`, `0014`, `0019` und `0020` sind aus den gemeinsamen Dateien in `tenants/<id>/seeds/` gewandert. Auf einer Datenbank, die diese Nummern schon angewendet hat, bleiben die alten Zeilen liegen; der Seed fügt nur ein, was nach Titel und Sprache noch fehlt (`where not exists`). Eine neue Datenbank bekommt das Schema aus den Migrationen und die Texte nur aus dem Seed des gewählten Mandanten.
+
+Danach schreibt `tenant_seeds` den Namen `<id>/<datei>`. Eine geänderte Seed-Datei läuft nicht erneut. Neue Inhalte sind eine neue Datei mit derselben `where not exists`-Bedingung.
+
+`npm run build` migriert nur, wenn `DATABASE_URL` gesetzt ist und `VERCEL_ENV` leer oder `production` ist. Preview und `development` auf Vercel überspringen die Datenbank. `MIGRATE_ON_BUILD=1` hebt das nur außerhalb von Production bewusst auf. Lokal ohne `VERCEL_ENV` bleibt das bisherige Verhalten: Migration, sobald `DATABASE_URL` da ist.
+
+## Cron
+
+`vercel.json` trägt zwei Cron-Jobs. Vercel ruft Cron per GET auf und sendet `Authorization: Bearer` mit `CRON_SECRET`, sobald die Variable gesetzt ist. `/api/jobs/deliver` akzeptiert deshalb GET und POST. `/api/health` bleibt GET.
+
+Stand 3. Dezember 2026, [Usage & Pricing for Cron Jobs](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing): Hobby darf einen Cron nur einmal am Tag planen, sonst schlägt das Deployment fehl. Pro und Enterprise erlauben eine Minute. `* * * * *` und `*/5 * * * *` brauchen daher Pro. Auf Hobby diese Einträge vor dem Deploy entfernen oder den Plan wechseln. Die Jobs selbst sind in der Doku beschrieben und laufen nur mit gültigem `CRON_SECRET`.
+
+## Tests
+
+`npm test` prüft Rollen, STOP-Parsing, Elision, die Ablehnung einer fehlenden `TENANT_ID` und dass die Namen aus `config.json` außerhalb von `tenants/` nicht im Kern vorkommen. `npm run test:db` braucht eine lokale Postgres (`localhost`). Der Isolationstest legt `portal_iso_a` und `portal_iso_b` an, migriert sie mit zwei verschiedenen `TENANT_ID`, prüft dass eine erfundene Zeile und die Firmentexte nicht hinüberreichen, und löscht die Datenbanken wieder. Fremde Hosts werden nicht angefasst.
+
+## Offen gegenüber der Spezifikation
+
+Vorhanden und mit Tests belegt: Klick, getrennte nicht vorausgewählte Häkchen, Einwilligung, Nummernbestätigung, ein Tracking-Code pro Nummer und Kampagne, OTP-Ablauf und Fehlversuche, STOP / STOP ALLE / STOP ALL / STOP TOUT ohne Rücksicht auf Großschreibung und Leerzeichen, Wirkung auf wartende Nachrichten, manuelles STOP über `/codes` für E-Mail oder einen anderen Kanal, Append-only-Zeilen in `consent_events` und `media_consents`.
+
+Nicht gebaut, deshalb blockiert und kein Livegang:
+
+- Nachweisspeicher im Sinn des Leitfadens „Elektronische Bestätigung“: Wortlaut, Version, Auswahl, Person, Zeitpunkt, Kanal und Ereignis-ID als zugriffsbeschränkter, änderungssicherer Speicher mit Löschfrist. Heute liegen Einwilligungen in `consent_events` (Telefon, Art, Kanal, Textversion, Kampagne, Nachrichten-ID) und Foto/Name in `media_consents`. Es fehlt die Löschfrist, ein gesonderter Zugriff und der vollständige Nachweisumfang.
+- Eingehende E-Mail wird nicht gelesen. STOP per E-Mail wirkt nur, wenn ihn jemand unter `/codes` einträgt.
+- Messenger bestätigt die Nummer nicht beim Anbieter. Telegram verlangt die eigene Kontaktkarte. Der WhatsApp-Pfad ist im Code, die Oberfläche führt über Telegram oder Messenger.
+- Kein Magic-Link-WhatsApp, kein Mobile Money, keine Zahlungs-Webhooks. Es wird kein Code ergänzt, der Geld für Dritte hält.
+- Kein Secret-Manager im Repo. Geheimnisse bleiben Umgebungsvariablen des jeweiligen Projekts.
+- Eigener Datenbankbenutzer, Backups, Wiederherstellung und Vertragsende sind Betrieb, nicht dieser Code. Die Dossiers unter `tenants/<id>/docs/` führen sie als offen.

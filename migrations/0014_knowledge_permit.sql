@@ -1,25 +1,3 @@
--- Baugenehmigung Buea: Text vom Nutzer (Stand 01.12.2026), NICHT gegen amtliche Quellen geprueft. Keine Rechtsberatung.
-insert into knowledge (kind, lang, title, keywords, body)
-select v.* from (values
- ('faq','en','Building permit in Buea: legal basis','permit permission legal law licence license basis council authority required need',
-  'In Buea the national urban planning law (Law No. 2004/003 of 21 April 2004) and its 2008 implementing decrees apply (e.g. Decree 2008/0739/PM on land use and building, 2008/0737/PM on safety and hygiene). The authority is the Buea Council. Building without a permit risks a fine of 30% of the estimated construction cost and a demolition order. Source: text supplied by the operator, not yet verified against official sources; general information, not legal advice. Please confirm with the Buea Council.'),
- ('faq','en','Building permit: required documents','documents papers required application permit certificate urbanisme ownership plans',
-  'Typically (5 copies): stamped application signed by the landowner or an authorised representative; certificate of urban planning (Certificat d''urbanisme); proof of ownership not older than 6 months; descriptive, quantified and estimated bill of works; site and location plan; execution plans (foundation, roof, facades, sections, structure); drainage plan. Buea practice may additionally require extra plan copies, surveyor plans and, for multi-storey buildings, an engineer-signed structural calculation. Not verified against official sources; confirm with the Buea Council.'),
- ('faq','en','Building permit: process and duration','permit process steps duration how long days weeks time approval submit',
-  'Submit to the mayor''s office of the municipality where the plot lies and receive a receipt. Within 15 days the council must post a public notice. The legal review period is 45 days; without refusal the permit is deemed granted. In practice it often takes 2 to 4 months, so please plan your project timeline generously. Not verified against official sources; confirm with the Buea Council.'),
- ('faq','en','Building permit: fees','permit fee fees cost price how much council tax',
-  'Reference only (2021 study as reported to us, not verified, may have changed): processing fee about 4,000 FCFA; certificate of urban planning about 25,000 FCFA; joint commission fee 25,000 (bungalow), 50,000 (two storeys) or 75,000 FCFA (three storeys); infrastructure levy 1% of estimated construction cost. Other sources give different ranges. Please ask the Buea Council for current fees. This is not a quote from ADTEC Construction.'),
- ('faq','en','Who obtains the building permit','who permit responsible help obtain apply handle',
-  'Whether ADTEC Construction helps you obtain the permit or you are responsible yourself is defined in your contract. This has not been set in this assistant yet; reply HUMAN and a staff member will answer.'),
- ('faq','fr','Permis de construire à Buea : bases légales','permis construire legal loi autorite commune obligatoire',
-  'À Buea s''appliquent la loi n° 2004/003 du 21 avril 2004 régissant l''urbanisme et ses décrets d''application de 2008 (dont 2008/0739/PM et 2008/0737/PM). L''autorité est la Buea Council. Construire sans permis expose à une amende de 30 % du coût estimé et à une démolition. Source : texte fourni par l''exploitant, non vérifié auprès de sources officielles ; information générale, pas un conseil juridique. À confirmer auprès de la Buea Council.'),
- ('faq','fr','Permis de construire : pièces requises','pieces documents requis dossier permis certificat urbanisme titre plans',
-  'En général (5 exemplaires) : demande timbrée signée du propriétaire ou de son mandataire ; certificat d''urbanisme ; preuve de propriété de moins de 6 mois ; devis descriptif, quantitatif et estimatif ; plan de masse et de situation ; plans d''exécution ; système d''assainissement. À Buea, des copies de plans, des plans du géomètre et, pour les étages, une note de calcul signée d''un ingénieur peuvent être exigés. Non vérifié ; à confirmer auprès de la Buea Council.'),
- ('faq','fr','Permis de construire : procédure et délais','delai duree procedure combien temps permis etapes',
-  'Dépôt à la mairie de la commune du terrain avec récépissé. Affichage public sous 15 jours. Délai légal d''instruction : 45 jours ; sans refus, le permis est réputé acquis. En pratique 2 à 4 mois : prévoyez large. Non vérifié ; à confirmer auprès de la Buea Council.'),
- ('faq','fr','Permis de construire : frais','frais cout prix tarif permis combien',
-  'À titre indicatif seulement (étude 2021 rapportée, non vérifiée, peut avoir changé) : frais de dossier env. 4 000 FCFA ; certificat d''urbanisme env. 25 000 FCFA ; commission 25 000 / 50 000 / 75 000 FCFA selon le niveau ; taxe d''infrastructure 1 % du coût estimé. Demandez les tarifs actuels à la Buea Council. Ce n''est pas un devis d''ADTEC Construction.'),
- ('faq','fr','Qui obtient le permis de construire','qui permis responsable aide obtenir demande',
-  'Que ADTEC Construction vous aide à obtenir le permis ou que vous en soyez responsable est défini dans votre contrat. Ce point n''est pas encore paramétré ici ; répondez HUMAN et un collaborateur vous répondra.')
-) v(kind, lang, title, keywords, body)
-where not exists (select 1 from knowledge k where k.title = v.title and k.lang = v.lang);
+-- Historische Nummer. Der fruehere Wissens-Seed liegt unter tenants/<tenant-id>/seeds/ und wird von scripts/seed-tenant.mjs angewendet.
+-- schema_migrations speichert nur den Dateinamen, ohne Pruefsumme. Bereits eingetragene Datenbanken fuehren diese Datei nicht erneut aus.
+select 1;

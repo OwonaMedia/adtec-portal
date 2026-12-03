@@ -1,1 +1,3 @@
--- Bewusst leer: Recherche-Startdaten des Limbe-Projekts gehoeren nicht in ADTEC.
+-- Historische Nummer, bewusst ohne Daten. schema_migrations speichert nur den Dateinamen.
+-- Bereits eingetragene Datenbanken fuehren diese Datei nicht erneut aus.
+select 1;

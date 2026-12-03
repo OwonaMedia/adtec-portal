@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: portal
+          POSTGRES_PASSWORD: portal-test
+          POSTGRES_DB: portal_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U portal -d portal_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://portal:portal-test@127.0.0.1:5432/portal_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          TENANT_ID: adtec
+          DATABASE_URL: ""
+      - run: npm test
+        env:
+          TENANT_ID: nhy
+          DATABASE_URL: ""
+      - run: npx tsc --noEmit
+        env:
+          TENANT_ID: adtec
+      - run: npm run test:db
+        env:
+          TENANT_ID: adtec
+      - run: npm run build
+        env:
+          TENANT_ID: adtec
+          DATABASE_URL: ""
+      - run: npm run build
+        env:
+          TENANT_ID: nhy
+          DATABASE_URL: ""

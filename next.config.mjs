@@ -1,3 +1,11 @@
+import { existsSync } from "node:fs";
+import { readTenantId } from "./scripts/tenant-id.mjs";
+
+const tenantId = readTenantId();
+if (!existsSync(new URL("./public/index.html", import.meta.url))) {
+  throw new Error(`public/index.html fehlt. Zuerst: TENANT_ID=${tenantId} node scripts/prepare-tenant.mjs`);
+}
+
 /** @type {import('next').NextConfig} */
 const secure = [
   { key: "Referrer-Policy", value: "no-referrer" },

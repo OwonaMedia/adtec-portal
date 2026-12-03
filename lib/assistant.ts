@@ -3,6 +3,10 @@ import type { Sql } from "postgres";
 import { levelFor } from "./roles";
 import { isCustomerNo, matchKnowledge, parseCmd, permitReviewEnd, type ALang } from "./assistant-core";
 import { audit, type Chan } from "./codes-service";
+import { tenant } from "./tenant";
+
+const brand = tenant();
+const exampleNo = `${brand.customerNoPrefix}-000000`;
 
 const h = (s: string) => createHash("sha256").update(s).digest("hex");
 const LINK_TTL_MIN = 10;
@@ -14,14 +18,14 @@ const CUSTOMER_FAILS = 10; // je Kundennummer und Stunde
 const TXT = {
   en: {
     help: "I can answer questions about our products and services — just ask. For your own project data, send: LINK <customer no.> <code> (get the code in the dashboard under Chat). Commands: PROJECT, PERMIT, INVOICES, APPOINTMENTS, DOCUMENTS, CONTACT, CODE, HUMAN, LOGOUT. STOP ends promotions, STOP ALL ends all messages.",
-    linkHelp: "Log in to the dashboard, open “Chat”, and note your customer number and the 8-digit code (valid 10 minutes). Then send: LINK ADT-000000 12345678",
+    linkHelp: `Log in to the dashboard, open “Chat”, and note your customer number and the 8-digit code (valid 10 minutes). Then send: LINK ${exampleNo} 12345678`,
     linkFail: "That did not work. Check your customer number and code, or create a new code in the dashboard.",
     linkLocked: "Too many attempts. Please try again later.",
     linked: "You are linked. This stays active for 30 minutes of inactivity. Send LOGOUT to end it.",
     needLink: "For your own project data please link first. Send LINK to see how.",
     loggedOut: "You are logged out.",
-    noMatch: "I do not have a reliable answer to that. Should I forward your question to an ADTEC staff member? Reply YES or NO. (Your question text will be passed on.)",
-    forwarded: "Thank you. Your question was forwarded; ADTEC will get back to you.",
+    noMatch: brand.texts.en.assistantNoMatch,
+    forwarded: brand.texts.en.assistantForwarded,
     cancelled: "OK, nothing was forwarded.",
     nothingPending: "Nothing to confirm. Send HELP to see what I can do.",
     tasksNone: "No open tasks.", docsNone: "No documents.",
@@ -30,14 +34,14 @@ const TXT = {
   },
   fr: {
     help: "Je peux répondre à vos questions sur nos produits et services. Pour vos données de projet, envoyez : LINK <n° client> <code> (code dans le tableau de bord, rubrique Chat). Commandes : PROJET, PERMIS, FACTURES, RDV, DOCUMENTS, CONTACT, CODE, HUMAN, LOGOUT. STOP arrête les promotions, STOP TOUT arrête tous les messages.",
-    linkHelp: "Connectez-vous au tableau de bord, ouvrez « Chat » et notez votre numéro client et le code à 8 chiffres (valable 10 minutes). Envoyez ensuite : LINK ADT-000000 12345678",
+    linkHelp: `Connectez-vous au tableau de bord, ouvrez « Chat » et notez votre numéro client et le code à 8 chiffres (valable 10 minutes). Envoyez ensuite : LINK ${exampleNo} 12345678`,
     linkFail: "Cela n'a pas fonctionné. Vérifiez le numéro client et le code, ou créez un nouveau code.",
     linkLocked: "Trop de tentatives. Réessayez plus tard.",
     linked: "Vous êtes connecté. La session reste active 30 minutes d'inactivité. Envoyez LOGOUT pour la fermer.",
     needLink: "Pour vos données de projet, connectez-vous d'abord. Envoyez LINK pour voir comment.",
     loggedOut: "Vous êtes déconnecté.",
-    noMatch: "Je n'ai pas de réponse fiable. Dois-je transmettre votre question à un collaborateur ADTEC ? Répondez OUI ou NON. (Le texte de votre question sera transmis.)",
-    forwarded: "Merci. Votre question a été transmise ; ADTEC vous répondra.",
+    noMatch: brand.texts.fr.assistantNoMatch,
+    forwarded: brand.texts.fr.assistantForwarded,
     cancelled: "D'accord, rien n'a été transmis.",
     nothingPending: "Rien à confirmer. Envoyez AIDE pour voir ce que je peux faire.",
     tasksNone: "Aucune tâche ouverte.", docsNone: "Aucun document.",
@@ -130,16 +134,16 @@ async function documents(sql: Sql, u: { role: string }, lang: ALang): Promise<st
 const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : "");
 const nf = (n: unknown) => `${Number(n).toLocaleString("en-US")} XAF`;
 const PERMIT = {
-  en: { head: "Building permit", who: { open: "not yet defined", el: "ADTEC Construction", client: "you" } as Record<string, string>, by: "Responsible", st: { not_started: "not started", preparing: "preparing documents", submitted: "submitted", notice_posted: "public notice posted", in_review: "in review", approved: "approved", refused: "refused" } as Record<string, string>,
+  en: { head: "Building permit", who: { open: "not yet defined", el: brand.texts.en.permitResponsible, client: "you" } as Record<string, string>, by: "Responsible", st: { not_started: "not started", preparing: "preparing documents", submitted: "submitted", notice_posted: "public notice posted", in_review: "in review", approved: "approved", refused: "refused" } as Record<string, string>,
     it: { application: "application", urban_cert: "certificate of urban planning", ownership: "proof of ownership", bill_of_works: "bill of works", site_plan: "site plan", execution_plans: "execution plans", drainage_plan: "drainage plan", structural_calc: "structural calculation", eia: "environmental assessment" } as Record<string, string>,
     state: { missing: "missing", ready: "ready", submitted: "submitted", not_needed: "not needed" } as Record<string, string>, sub: "Submitted", rec: "Receipt", appr: "Approved", rev: "Legal review period ends about (unverified, in practice often longer)", disc: "Information only, not legal advice." },
-  fr: { head: "Permis de construire", who: { open: "pas encore défini", el: "ADTEC Construction", client: "vous" } as Record<string, string>, by: "Responsable", st: { not_started: "pas commencé", preparing: "préparation du dossier", submitted: "déposé", notice_posted: "affichage public fait", in_review: "en instruction", approved: "accordé", refused: "refusé" } as Record<string, string>,
+  fr: { head: "Permis de construire", who: { open: "pas encore défini", el: brand.texts.fr.permitResponsible, client: "vous" } as Record<string, string>, by: "Responsable", st: { not_started: "pas commencé", preparing: "préparation du dossier", submitted: "déposé", notice_posted: "affichage public fait", in_review: "en instruction", approved: "accordé", refused: "refusé" } as Record<string, string>,
     it: { application: "demande", urban_cert: "certificat d'urbanisme", ownership: "preuve de propriété", bill_of_works: "devis descriptif", site_plan: "plan de situation", execution_plans: "plans d'exécution", drainage_plan: "plan d'assainissement", structural_calc: "note de calcul", eia: "étude d'impact" } as Record<string, string>,
     state: { missing: "manquant", ready: "prêt", submitted: "déposé", not_needed: "non requis" } as Record<string, string>, sub: "Déposé", rec: "Récépissé", appr: "Accordé", rev: "Fin du délai légal d'instruction environ (non vérifié, souvent plus long en pratique)", disc: "Information uniquement, pas un conseil juridique." },
 } as const;
 const CT = {
-  en: { none: "Nothing on file yet.", notClient: "These commands are for client accounts.", due: "due", of: "of", paid: "paid", contact: "Contact", code: "Code", exp: "expires", redeemed: "already redeemed", noPhone: "No phone number is linked to your account; ask ADTEC." },
-  fr: { none: "Rien d'enregistré pour l'instant.", notClient: "Ces commandes sont réservées aux comptes clients.", due: "échéance", of: "sur", paid: "payé", contact: "Contact", code: "Code", exp: "expire", redeemed: "déjà utilisé", noPhone: "Aucun numéro n'est lié à votre compte ; contactez ADTEC." },
+  en: { none: "Nothing on file yet.", notClient: "These commands are for client accounts.", due: "due", of: "of", paid: "paid", contact: "Contact", code: "Code", exp: "expires", redeemed: "already redeemed", noPhone: brand.texts.en.assistantNoPhone },
+  fr: { none: "Rien d'enregistré pour l'instant.", notClient: "Ces commandes sont réservées aux comptes clients.", due: "échéance", of: "sur", paid: "payé", contact: "Contact", code: "Code", exp: "expire", redeemed: "déjà utilisé", noPhone: brand.texts.fr.assistantNoPhone },
 } as const;
 
 // Kundenkonto-Daten: immer nur Zeilen mit user_id = eigene ID.

@@ -135,7 +135,7 @@ export type ContactResult =
   | { ok: false; error: "no_start" | "not_own" | "phone" };
 
 // Telegram: nur die eigene Kontakt-Freigabe zaehlt (Nutzer-ID des Kontakts = Absender).
-// Messenger: die Nummer kommt aus der Schnellantwort des Nutzers; der Anbieter bestaetigt sie nicht gesondert (ungeklaert, siehe ADTEC.md).
+// Messenger: die Nummer kommt aus der Schnellantwort des Nutzers; der Anbieter bestaetigt sie nicht gesondert (ungeklaert, siehe Mandanten-Dossier).
 export async function completeContact(
   sql: Sql, a: { channel: Chan; id: string; phone: string; fromUserId?: string; contactUserId?: string | null },
 ): Promise<ContactResult> {

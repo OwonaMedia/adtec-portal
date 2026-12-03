@@ -203,23 +203,32 @@ def pick_images_from_api(query, count):
     return chosen, chosen[0]["credit"]
 
 
-PERSONAS = {
-    "salomon-owona": "You are Salomon Owona, an experienced writer on construction, renovation and housing in Cameroon, "
-                     "writing for the blog of ADTEC Construction, a house-building contractor in Buea. ",
-    "junior-lovert": "You are Junior Lovert, the founder of ADTEC Construction, a house-building contractor in Buea, Cameroon. "
-                     "Write with the practical, hands-on voice of a builder who speaks to clients, "
-                     "while still avoiding made-up anecdotes, named clients or specific past projects. ",
-}
+def legal_name():
+    tid = (os.environ.get("TENANT_ID") or "").strip()
+    path = ROOT.parent / "tenants" / tid / "config.json"
+    if not tid or not path.is_file():
+        raise SystemExit("TENANT_ID fehlt oder tenants/<id>/config.json ist nicht da")
+    return json.loads(path.read_text(encoding="utf-8"))["legalName"]
 
-SYSTEM_EN = (
-    "{persona}"
-    "Write in clear, warm, professional English for homeowners and families, including the diaspora. "
-    "Be practical and specific. Do not invent statistics, laws, prices, standards or past projects; "
-    "when numbers or regulations matter, speak in general terms and advise checking with local authorities and professionals. "
-    "Do not claim ADTEC Construction did specific projects. Never use markdown. "
-    "Return a JSON object with keys: title (max 70 characters), excerpt (1-2 sentences, max 200 characters), "
-    "body_html (string)."
-)
+
+def personas(legal):
+    return {
+        "salomon-owona": f"You are writing for the blog of {legal}, a house-building contractor in Buea. ",
+        "junior-lovert": f"You are writing in the practical voice of a builder at {legal} in Buea, Cameroon. "
+                         "Speak to clients, and avoid made-up anecdotes, named clients or specific past projects. ",
+    }
+
+
+def system_en(legal):
+    return (
+        "{persona}"
+        "Write in clear, warm, professional English for homeowners and families, including the diaspora. "
+        "Be practical and specific. Do not invent statistics, laws, prices, standards or past projects; "
+        "when numbers or regulations matter, speak in general terms and advise checking with local authorities and professionals. "
+        f"Do not claim {legal} did specific projects. Never use markdown. "
+        "Return a JSON object with keys: title (max 70 characters), excerpt (1-2 sentences, max 200 characters), "
+        "body_html (string)."
+    )
 
 SYSTEM_FR = (
     "You are a professional English-to-French translator for a construction company blog in Cameroon. "
@@ -253,7 +262,8 @@ def main():
     recent = ", ".join(f'"{p["en"]["title"]}"' for p in existing[-15:]) or "none yet"
 
     author = next_author(existing)
-    en = chat(SYSTEM_EN.replace("{persona}", PERSONAS[author]), (
+    legal = legal_name()
+    en = chat(system_en(legal).replace("{persona}", personas(legal)[author]), (
         f"Topic: {topic}\nFormat: {angle}\n"
         "Length: 1,100 to 1,400 words. Structure of body_html: a short introduction in <p> tags, then 6 to 8 sections each "
         "starting with an <h2> heading, using <p>, <ul>/<ol> with <li>, <strong> and occasionally <blockquote> for tips. "

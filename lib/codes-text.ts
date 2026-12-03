@@ -1,6 +1,9 @@
 // Standardkanaele: Telegram und Facebook Messenger. Die WhatsApp-Texte (phone, consentWa, verify*, done) gehoeren zur spaeteren Option.
 // ENTWURF: Texte und Version sind nicht anwaltlich geprueft. Neue Textversion = neue Version, alte Bestaetigungen gelten nicht weiter.
+import { tenant } from "./tenant";
+
 export const CONSENT_VERSION = "draft-0.3";
+const brand = tenant();
 export type CLang = "en" | "fr";
 export const isCLang = (v: unknown): v is CLang => v === "en" || v === "fr";
 
@@ -8,14 +11,14 @@ export const TEXT = {
   en: {
     title: "Get your code",
     intro: "Choose Telegram or Facebook Messenger. You start the chat and share your phone number there; then you receive your personal code in that chat.",
-    consentChat: "I agree that ADTEC may contact me in the chat app I choose (Telegram or Facebook Messenger) to send my personal code and a notice when it is used. I can withdraw at any time by sending STOP ALL in the chat.",
+    consentChat: brand.texts.en.consentChat,
     privacyUrl: "/privacy.html",
-    consentPromo: "Optional: I also want to receive offers and promotions from ADTEC in this chat. This has no effect on my project. I can withdraw at any time by sending STOP.",
+    consentPromo: brand.texts.en.consentPromo,
     viaTelegram: "Continue with Telegram",
     viaMessenger: "Continue with Facebook Messenger",
     errChannel: "This channel is not available right now.",
     phone: "WhatsApp number (international format, e.g. +237…)",
-    consentWa: "I agree that ADTEC may contact me on WhatsApp at this number to send my verification code and my personal code. I can withdraw at any time by sending STOP ALL.",
+    consentWa: brand.texts.en.consentWa,
     privacy: "I have read the privacy information.",
     privacyLink: "Privacy information",
     send: "Send verification code",
@@ -35,14 +38,14 @@ export const TEXT = {
   fr: {
     title: "Recevez votre code",
     intro: "Choisissez Telegram ou Facebook Messenger. Vous démarrez la discussion et y partagez votre numéro ; vous recevez ensuite votre code personnel dans cette discussion.",
-    consentChat: "J'accepte qu'ADTEC me contacte dans l'application que je choisis (Telegram ou Facebook Messenger) pour envoyer mon code personnel et un avis lors de son utilisation. Je peux retirer mon accord à tout moment en envoyant STOP TOUT dans la discussion.",
-    consentPromo: "Facultatif : je souhaite aussi recevoir des offres et promotions d'ADTEC dans cette discussion. Cela n'a aucun effet sur mon projet. Je peux retirer mon accord à tout moment en envoyant STOP.",
+    consentChat: brand.texts.fr.consentChat,
+    consentPromo: brand.texts.fr.consentPromo,
     privacyUrl: "/privacy-fr.html",
     viaTelegram: "Continuer avec Telegram",
     viaMessenger: "Continuer avec Facebook Messenger",
     errChannel: "Ce canal n'est pas disponible pour le moment.",
     phone: "Numéro WhatsApp (format international, ex. +237…)",
-    consentWa: "J'accepte qu'ADTEC me contacte sur WhatsApp à ce numéro pour envoyer mon code de vérification et mon code personnel. Je peux retirer mon accord à tout moment en envoyant STOP TOUT.",
+    consentWa: brand.texts.fr.consentWa,
     privacy: "J'ai lu l'information sur la protection des données.",
     privacyLink: "Information sur la protection des données",
     send: "Envoyer le code de vérification",

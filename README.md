@@ -1,3 +1,7 @@
+# Portal-Kern
+
+Gemeinsame Vorlage für die Mandantenportale. Mandant wählen mit `TENANT_ID`, Inhalte unter `tenants/<id>/`. Ablauf, Cron und die offenen Nachweis-Lücken: `docs/TENANTS.md`.
+
 # Limbewood (lw.owona.de)
 
 Planungsportal für das Bauprojekt in Limbe: Aufgaben, Genehmigungen, Budget (XAF), Risiken, Bautagebuch,

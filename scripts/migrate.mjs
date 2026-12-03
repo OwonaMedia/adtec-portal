@@ -1,13 +1,21 @@
-// Wiederholbare Migration: legt Tabellen nur an, wenn sie fehlen.
+// Wiederholbare Migration: legt Tabellen nur an, wenn der Dateiname noch nicht in schema_migrations steht.
+// Es gibt keine Pruefsumme. Eine bereits eingetragene Datei wird nie erneut ausgefuehrt, auch wenn sich der Text aendert.
 import postgres from "postgres";
 import { readdirSync, readFileSync } from "node:fs";
+import { migrationDecision } from "./migrate-policy.mjs";
+import { seedTenant } from "./seed-tenant.mjs";
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.warn("DATABASE_URL fehlt: Migration übersprungen.");
+const decision = migrationDecision();
+if (decision.fail) {
+  console.error(decision.reason);
+  process.exit(1);
+}
+if (!decision.run) {
+  console.log("Migration übersprungen:", decision.reason);
   process.exit(0);
 }
-const sql = postgres(url, { max: 1 });
+
+const sql = postgres(process.env.DATABASE_URL, { max: 1 });
 try {
   await sql`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`;
   const files = readdirSync(new URL("../migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort();
@@ -21,6 +29,7 @@ try {
     });
     console.log("Migration angewendet:", f);
   }
+  await seedTenant(sql, decision.tenantId);
 } finally {
   await sql.end();
 }

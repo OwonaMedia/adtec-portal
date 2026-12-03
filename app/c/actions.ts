@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { rateLimited } from "@/lib/session";
 import { normalizePhone } from "@/lib/codes-core";
 import { CONSENT_VERSION } from "@/lib/codes-text";
+import { tenant } from "@/lib/tenant";
 import { confirmVerification, startMessaging, startVerification } from "@/lib/codes-service";
 
 const VCOOKIE = "elcon_v";
@@ -51,7 +52,8 @@ export async function startChat(formData: FormData) {
   const consent = formData.get("consent_chat") === "on";
   const pr = formData.get("consent_privacy") === "on";
   if (!consent || !pr) back("consent");
-  const handle = channel === "telegram" ? process.env.TELEGRAM_BOT_USERNAME : process.env.MESSENGER_PAGE_USERNAME;
+  const envName = channel === "telegram" ? tenant().bot.telegramUsernameEnv : tenant().bot.messengerUsernameEnv;
+  const handle = process.env[envName];
   if (!handle || !/^[A-Za-z0-9_.]{3,64}$/.test(handle)) back("channel");
   const r = await startMessaging(db(), { slug, channel, consentChannel: consent, consentPromo: formData.get("consent_promo") === "on", consentPrivacy: pr, textVersion: CONSENT_VERSION, lang });
   if (!r.ok) back(r.error === "campaign" ? "campaign" : "consent");

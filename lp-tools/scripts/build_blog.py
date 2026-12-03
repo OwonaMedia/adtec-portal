@@ -3,6 +3,7 @@
 import html
 import json
 import math
+import os
 import re
 from datetime import datetime, timezone
 from html.parser import HTMLParser
@@ -10,22 +11,32 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 POSTS_DIR = ROOT / "content" / "posts"
-SITE = ROOT.parent / "public"  # Ausgabe liegt im Portal unter public/
-SITE_URL = "https://adtec.ndasi.com"
 PER_PAGE = 12
-AUTHORS = {
-    "salomon-owona": {
-        "name": "Salomon Owona", "url": "https://www.ndasi.com", "site": "ndasi.com",
-        "bio_en": "Salomon Owona writes about construction, renovation and housing in Cameroon. Learn more at ndasi.com.",
-        "bio_fr": "Salomon Owona écrit sur la construction, la rénovation et l’habitat au Cameroun. En savoir plus sur ndasi.com.",
-    },
-    "junior-lovert": {
-        "name": "Junior Lovert", "url": "", "site": "",
-        "bio_en": "Junior Lovert is the founder of ADTEC Construction in Buea, building homes for families across Cameroon.",
-        "bio_fr": "Junior Lovert est le fondateur de ADTEC Construction à Buea, qui construit des maisons pour des familles à travers le Cameroun.",
-    },
-}
 DEFAULT_AUTHOR = "salomon-owona"
+
+
+def brand():
+    tid = (os.environ.get("TENANT_ID") or "").strip()
+    path = ROOT.parent / "tenants" / tid / "config.json"
+    if not tid or not path.is_file():
+        raise SystemExit("TENANT_ID fehlt oder tenants/<id>/config.json ist nicht da")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+BRAND = brand()
+SITE = ROOT.parent / "tenants" / BRAND["id"] / "public"
+SITE_URL = BRAND["siteUrl"].rstrip("/")
+
+
+def authors():
+    legal = BRAND["legalName"]
+    shared = {
+        "url": "", "site": "",
+        "bio_en": f"Articles published by {legal}.",
+        "bio_fr": f"Articles publiés par {legal}.",
+        "name": legal,
+    }
+    return {"salomon-owona": dict(shared), "junior-lovert": dict(shared)}
 
 MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
              "août", "septembre", "octobre", "novembre", "décembre"]
@@ -134,9 +145,9 @@ def page(title, description, body, header, footer, prefix="", canonical="", extr
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="{esc(description)}">
-  <meta name="theme-color" content="#1d3930"><title>{esc(title)}</title>
+  <meta name="theme-color" content="{esc(BRAND["landing"]["themeColor"])}"><title>{esc(title)}</title>
   {canon}<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description)}">{og}
-  <link rel="icon" href="favicon.ico"><link rel="stylesheet" href="assets/css/style.css"><script defer src="assets/js/script.js"></script>
+  <link rel="icon" href="{esc(BRAND["landing"]["iconHref"])}"><link rel="stylesheet" href="assets/css/style.css"><script defer src="assets/js/script.js"></script>
   {extra_head}
 </head>
 <body>
@@ -179,12 +190,13 @@ def render_listing(posts, header, footer):
             nav += f"<span>{n} / {pages}</span>"
             nav += f'<a href="{nxt}" data-fr="Plus anciens →">Older →</a>' if nxt else "<span></span>"
             nav += "</nav>"
-        body = f"""    <section class="page-hero"><div class="container"><span class="eyebrow" data-fr="Le blog">The blog</span><h1 data-fr="Conseils de construction et de rénovation.">Building and renovation insights.</h1><p data-fr="Guides pratiques pour construire et rénover une maison au Cameroun, par Junior Lovert et Salomon Owona.">Practical guides for building and renovating a home in Cameroon, by Salomon Owona.</p></div></section>
+        legal = BRAND["legalName"]
+        body = f"""    <section class="page-hero"><div class="container"><span class="eyebrow" data-fr="Le blog">The blog</span><h1 data-fr="Conseils de construction et de rénovation.">Building and renovation insights.</h1><p data-fr="Guides pratiques pour construire et rénover une maison au Cameroun, publiés par {html.escape(legal)}.">Practical guides for building and renovating a home in Cameroon, published by {html.escape(legal)}.</p></div></section>
     <section class="section"><div class="container"><div class="blog-grid">
 {cards}
 </div>{nav}</div></section>"""
         (SITE / name).write_text(page(
-            "Blog | ADTEC Construction",
+            f"Blog | {BRAND['legalName']}",
             "Practical articles on house construction and renovation in Buea and across Cameroon.",
             body, header, footer, canonical=f"{SITE_URL}/{name}"), encoding="utf-8")
     for stale in SITE.glob("blog-*.html"):
@@ -212,7 +224,7 @@ def with_inline_images(post, lang):
 
 def render_post(post, header, footer, newer, older):
     d = post["date_obj"]
-    author = AUTHORS.get(post.get("author"), AUTHORS[DEFAULT_AUTHOR])
+    author = authors().get(post.get("author"), authors()[DEFAULT_AUTHOR])
     if author["url"]:
         byline_name = f'<a href="{author["url"]}" target="_blank" rel="noopener">{author["name"]}</a>'
         author_link = (f'<a class="text-link" href="{author["url"]}" target="_blank" rel="noopener">'
@@ -235,7 +247,7 @@ def render_post(post, header, footer, newer, older):
         "headline": post["en"]["title"], "description": post["en"]["excerpt"],
         "image": unsplash(post["image"], 1200), "datePublished": post["date"],
         "author": {"@type": "Person", "name": author["name"], **({"url": author["url"]} if author["url"] else {})},
-        "publisher": {"@type": "Organization", "name": "ADTEC Construction"},
+        "publisher": {"@type": "Organization", "name": BRAND["legalName"]},
         "mainEntityOfPage": f"{SITE_URL}/blog/{post['slug']}.html",
     }, ensure_ascii=False).replace("</", "<\\/")
 
@@ -249,10 +261,10 @@ def render_post(post, header, footer, newer, older):
       </div>
       {related}
     </div></article>
-    <section class="cta"><div class="container cta-inner"><div><span class="eyebrow" data-fr="Un projet en tête ?">Planning a project?</span><h2 data-fr="Parlons de votre maison.">Let’s talk about your home.</h2><p data-fr="ADTEC Construction vous accompagne à Buea, de la première idée aux finitions.">ADTEC Construction supports you in Buea, from the first idea to the finishing touches.</p></div><a class="button" href="contact.html"><span data-fr="Contactez-nous">Get in touch</span><span aria-hidden="true">↗</span></a></div></section>"""
+    <section class="cta"><div class="container cta-inner"><div><span class="eyebrow" data-fr="Un projet en tête ?">Planning a project?</span><h2 data-fr="Parlons de votre maison.">Let’s talk about your home.</h2><p data-fr="{html.escape(BRAND['legalName'])} vous accompagne à Buea, de la première idée aux finitions.">{html.escape(BRAND['legalName'])} supports you in Buea, from the first idea to the finishing touches.</p></div><a class="button" href="contact.html"><span data-fr="Contactez-nous">Get in touch</span><span aria-hidden="true">↗</span></a></div></section>"""
     out = SITE / "blog" / f"{post['slug']}.html"
     out.write_text(page(
-        f"{post['en']['title']} | ADTEC Construction", post["en"]["excerpt"], body, header, footer,
+        f"{post['en']['title']} | {BRAND['legalName']}", post["en"]["excerpt"], body, header, footer,
         prefix="../", canonical=f"{SITE_URL}/blog/{post['slug']}.html",
         extra_head=f'<script type="application/ld+json">{jsonld}</script>',
         og_image=unsplash(post["image"], 1200)), encoding="utf-8")

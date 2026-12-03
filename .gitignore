@@ -1,7 +1,25 @@
 node_modules
 .next
+__pycache__/
 .env
 .env.*
 !.env.example
 next-env.d.ts
 *.tsbuildinfo
+
+# Beim Build aus tenants/<id>/public kopiert. Quelle bleibt im Mandantenordner.
+/public/about.html
+/public/assets
+/public/blog
+/public/blog.html
+/public/contact.html
+/public/faq.html
+/public/favicon.ico
+/public/icon-192.png
+/public/icon-512.png
+/public/impressum.html
+/public/index.html
+/public/portfolio.html
+/public/robots.txt
+/public/services.html
+/public/sitemap.xml

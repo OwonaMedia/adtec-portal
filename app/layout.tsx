@@ -2,25 +2,31 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import AppEnhance from "@/components/AppEnhance";
+import { tenant } from "@/lib/tenant";
+
+const brand = tenant();
+const c = brand.colors;
 
 export const metadata: Metadata = {
-  title: "ADTEC",
+  title: brand.name,
   robots: { index: false, follow: false },
   referrer: "no-referrer",
-  appleWebApp: { capable: true, title: "ADTEC", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: brand.name, statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
   width: "device-width", initialScale: 1, viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#1d5a3c" }, { media: "(prefers-color-scheme: dark)", color: "#131614" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: c.themeLight }, { media: "(prefers-color-scheme: dark)", color: c.themeDark }],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const c = (await cookies()).get("lw_lang")?.value;
+  const lang = (await cookies()).get("lw_lang")?.value;
+  const css = `:root{--accent:${c.accent};--accent-ink:${c.accentInk}}@media (prefers-color-scheme: dark){:root{--accent:${c.accentDark};--accent-ink:${c.accentInkDark}}}`;
   return (
-    <html lang={c === "en" ? "en" : "fr"}>
+    <html lang={lang === "en" ? "en" : "fr"}>
       <body>
+        <style>{css}</style>
         <AppEnhance />
         <main>{children}</main>
         <footer className="site-footer muted">
