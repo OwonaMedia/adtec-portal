@@ -69,7 +69,7 @@ def _piper(cfg: Config, text: str, dest: Path, lang: str) -> Tuple[Optional[Path
     if not model or not Path(model).is_file():
         return None, "piper_model_missing"
     try:
-        r = subprocess.run(["piper", "-m", model, "-f", str(dest)], input=text, capture_output=True, text=True, timeout=240)
+        r = subprocess.run([cfg.piper_bin or "piper", "-m", model, "-f", str(dest)], input=text, capture_output=True, text=True, timeout=240)
         return (dest, "ok piper") if r.returncode == 0 and dest.is_file() and dest.stat().st_size > 2000 else (None, "piper_failed")
     except Exception as e:  # noqa: BLE001
         return None, f"piper_error {type(e).__name__}"
