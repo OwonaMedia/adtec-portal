@@ -65,6 +65,8 @@ class Config:
     piper_model_en: str = ""
     piper_model_fr: str = ""
     piper_bin: str = "piper"
+    piper_speaker_fr: int = 0
+    piper_speaker_en: int = 0
     social_dir: str = "/opt/social-campaign"
     fb_page_id: str = ""
     fb_token: str = field(default="", repr=False)
@@ -121,6 +123,8 @@ class Config:
             piper_model_en=g("TR_PIPER_MODEL_EN"),
             piper_model_fr=g("TR_PIPER_MODEL_FR"),
             piper_bin=g("TR_PIPER_BIN", "piper"),
+            piper_speaker_fr=int(g("TR_PIPER_SPEAKER_FR", "0") or 0),
+            piper_speaker_en=int(g("TR_PIPER_SPEAKER_EN", "0") or 0),
             social_dir=g("TR_SOCIAL_DIR", "/opt/social-campaign"),
             fb_page_id=g("FACEBOOK_PAGE_ID"),
             fb_token=g("FACEBOOK_PAGE_ACCESS_TOKEN"),
