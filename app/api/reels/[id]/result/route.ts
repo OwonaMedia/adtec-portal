@@ -1,4 +1,5 @@
 import { cronGate } from "@/lib/cron-auth";
+import { logJobError } from "@/lib/job-log";
 import { recordReelResult } from "@/lib/reels-service";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +17,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     const result = await recordReelResult(id, body, process.env);
     return Response.json(result.body, { status: result.http });
-  } catch {
-    console.error("reel result failed");
-    return Response.json({ ok: false }, { status: 500 });
+  } catch (error) {
+    const code = logJobError("reel result failed", error);
+    return Response.json({ ok: false, error: code }, { status: 500 });
   }
 }

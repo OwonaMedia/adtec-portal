@@ -32,10 +32,28 @@ const publicSite = [
 const SEGMENTS = "dashboard|tasks|permits|budget|risks|diary|documents|messages|team|codes|my|chat|files|login|invite|reset|c|api|content";
 const APP = `(${SEGMENTS})`;
 
+const tenantTrace = [
+  `./tenants/${tenantId}/**/*.json`,
+  `./tenants/${tenantId}/public/**/*.html`,
+];
+const tracedRoutes = [
+  "/api/jobs/blog",
+  "/api/jobs/social",
+  "/api/jobs/deliver",
+  "/api/reels/next",
+  "/api/reels/[id]/result",
+  "/content",
+  "/blog",
+  "/blog/[slug]",
+];
+
 export default {
   poweredByHeader: false,
   // Datei-Uploads über Server Actions (Vercel erlaubt max. 4,5 MB pro Anfrage).
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
+  // process.cwd()/tenants/<id>/... ist für den Tracer kein fester Pfad. Die JSON-Dateien
+  // hängen zusätzlich über generated/ im Bundle. Die HTML-Seiten braucht der Themen-Extractor.
+  outputFileTracingIncludes: Object.fromEntries(tracedRoutes.map((route) => [route, tenantTrace])),
   async rewrites() {
     return {
       beforeFiles: [

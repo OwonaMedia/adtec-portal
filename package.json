@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/prepare-tenant.mjs && next dev",
-    "build": "node scripts/prepare-tenant.mjs && node scripts/migrate.mjs && next build",
+    "build": "node scripts/prepare-tenant.mjs && node scripts/migrate.mjs && next build && node scripts/check-trace.mjs",
     "start": "next start",
     "test": "TENANT_ID=${TENANT_ID:-adtec} node scripts/prepare-tenant.mjs && TENANT_ID=${TENANT_ID:-adtec} tsx --test tests/*.test.mjs",
     "test:db": "TENANT_ID=${TENANT_ID:-adtec} tsx --test tests/*.itest.ts",

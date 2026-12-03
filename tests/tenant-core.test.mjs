@@ -86,7 +86,7 @@ test("fehlende TENANT_ID bricht ab, Preview migriert nicht", () => {
 
 test("Kerncode ausserhalb von tenants enthaelt keine Mandantennamen", () => {
   const names = ids.map((id) => cfg(id).name);
-  const skip = new Set(["tenants", "public", "node_modules", ".next", ".git"]);
+  const skip = new Set(["tenants", "public", "generated", "node_modules", ".next", ".git"]);
   const exts = new Set([".ts", ".tsx", ".js", ".mjs", ".cjs", ".sql", ".css", ".py", ".html", ".json", ".md"]);
   const hits = [];
   function walk(dir) {

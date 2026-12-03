@@ -1,6 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Author } from "./authors";
+import { readTenantFile } from "./bundled-tenant";
 import { LINK_POLICIES, type LinkPolicy } from "./caption-gate";
 import { isPlatform, PLATFORM_ENV, PLATFORMS, type Platform } from "./social-env";
 
@@ -56,9 +55,13 @@ function sameSet(left: readonly string[], right: readonly string[]): boolean {
 export function loadSocialConfig(id: string, cwd = process.cwd()): SocialConfig {
   const known = cache.get(id);
   if (known) return known;
-  const path = join(cwd, "tenants", id, "social.json");
-  if (!existsSync(path)) fail(path, "Datei fehlt");
-  const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  const path = `tenants/${id}/social.json`;
+  let raw: Record<string, unknown>;
+  try {
+    raw = readTenantFile(id, "social.json", cwd) as Record<string, unknown>;
+  } catch {
+    fail(path, "Datei fehlt");
+  }
 
   const enabledRaw = raw.enabledPlatforms;
   if (!Array.isArray(enabledRaw) || enabledRaw.some((item) => typeof item !== "string" || !isPlatform(item))) {

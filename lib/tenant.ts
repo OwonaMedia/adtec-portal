@@ -1,5 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readTenantFile } from "./bundled-tenant";
 import { frenchElisionBugs } from "./french";
 import { TEXT_KEYS, type LangCode, type TenantConfig, type TenantTexts } from "./tenant-types";
 
@@ -53,9 +52,13 @@ export function loadTenant(id: string): TenantConfig {
   const known = cache.get(id);
   if (known) return known;
   if (!ID_RE.test(id)) throw new Error(`Unbekannte TENANT_ID "${id}"`);
-  const path = join(process.cwd(), "tenants", id, "config.json");
-  if (!existsSync(path)) throw new Error(`Unbekannte TENANT_ID "${id}": ${path} fehlt`);
-  const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  const path = `tenants/${id}/config.json`;
+  let raw: Record<string, unknown>;
+  try {
+    raw = readTenantFile(id, "config.json") as Record<string, unknown>;
+  } catch {
+    throw new Error(`Unbekannte TENANT_ID "${id}": ${path} fehlt`);
+  }
   if (raw.id !== id) throw new Error(`Mandantenkonfiguration ${path}: id muss ${id} sein`);
   const name = str(raw, "name", path);
   const colors = raw.colors as Record<string, unknown>;

@@ -32,7 +32,7 @@ Danach schreibt `tenant_seeds` den Namen `<id>/<datei>`. Eine geänderte Seed-Da
 
 `npm run build` migriert nur, wenn `DATABASE_URL` gesetzt ist und `VERCEL_ENV` leer oder `production` ist. Preview und `development` auf Vercel überspringen die Datenbank. `MIGRATE_ON_BUILD=1` hebt das nur außerhalb von Production bewusst auf. Lokal ohne `VERCEL_ENV` bleibt das bisherige Verhalten: Migration, sobald `DATABASE_URL` da ist.
 
-`DATABASE_URL` darf einen Query `sslmode=require` haben, zum Beispiel wenn die Datenbank über TLS auf Port 443 erreichbar ist. App, Migration und `scripts/create-user.mjs` geben das an den Treiber `postgres` weiter. `require` schaltet TLS ein und lässt die Zertifikatsprüfung aus, wie libpq. `verify-full` und `verify-ca` prüfen das Zertifikat. Ohne `sslmode` bleibt die Verbindung ohne TLS-Zwang. Kein Zertifikat und kein Passwort liegen im Repo.
+`DATABASE_URL` darf einen Query `sslmode=require` haben, zum Beispiel wenn die Datenbank über TLS auf Port 443 oder 54323 erreichbar ist. App, Migration und `scripts/create-user.mjs` geben das an den Treiber `postgres` weiter. `require` schaltet TLS ein und lässt die Zertifikatsprüfung aus, wie libpq. Das Lesen der URL, inklusive Port, wirft nicht. `verify-full` und `verify-ca` prüfen das Zertifikat. Ohne `sslmode` bleibt die Verbindung ohne TLS-Zwang. Kein Zertifikat und kein Passwort liegen im Repo.
 
 ## Cron
 

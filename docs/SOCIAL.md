@@ -58,7 +58,9 @@ Blog: ein Artikel in Englisch und Französisch bekommt denselben Autor. Der näc
 
 `/api/jobs/blog` erzeugt aus dem nächsten offenen Thema den Artikel und die Bildunterschriften. `/api/jobs/social` prüft die Warteschlange und versendet fällige Beiträge in den Sendezeiten aus `postingSlots` (`Europe/Berlin`). Beide verlangen denselben `Authorization: Bearer` mit `CRON_SECRET` wie `/api/jobs/deliver`. Fehlt `CRON_SECRET`, ist die Antwort 503. Kein Vercel-Cron. Beispiel: `docs/CRON-CONTABO.md` und `ops/contabo/crontab.example`. Am Server wird nichts eingerichtet, solange Firmin das nicht freigibt.
 
-`DATABASE_URL` darf `?sslmode=require` tragen. Der Treiber `postgres` öffnet dann TLS und behält den Port aus der URL, auch 443. `sslmode=require` prüft das Zertifikat nicht (wie libpq). Details: `docs/TENANTS.md`.
+`DATABASE_URL` darf `?sslmode=require` tragen. Der Treiber `postgres` öffnet dann TLS und behält den Port aus der URL, auch 443 oder 54323. `sslmode=require` prüft das Zertifikat nicht (wie libpq). Das Lesen der URL wirft nicht. Details: `docs/TENANTS.md`.
+
+`prepare-tenant` kopiert `config.json`, `social.json` und `reels.json` nach `generated/`. Diese Dateien hängen über einen Import im Serverless-Bundle. Fehlt die Laufzeitkopie unter `tenants/<id>/`, gilt die eingebettete Datei des gebauten Mandanten. Die HTML-Seiten für die Themenliste stehen zusätzlich in `outputFileTracingIncludes`, damit `tenants/<id>/public/*.html` in der Funktion liegt. Fehlt eine Seite, überspringt der Extractor sie.
 
 ## Offen für den Eigentümer
 

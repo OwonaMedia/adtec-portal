@@ -10,6 +10,7 @@ import { attachReels } from "./reels-service";
 import { refreshSiteTopics } from "./topic-refresh";
 import { upcomingSlots } from "./slots";
 import { db } from "./db";
+import { logJobError } from "./job-log";
 import { loadTenant, tenantIdFrom } from "./tenant";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,8 +56,8 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
   let listed = { inserted: 0, stale: 0, llm: "fresh" };
   try {
     listed = await refreshSiteTopics(env);
-  } catch {
-    console.error("topic refresh failed");
+  } catch (error) {
+    logJobError("topic refresh failed", error);
   }
   if (!llmConfigured(env)) return { ok: true, generated: 0, llm: "not_configured", topics: listed.inserted, stale: listed.stale };
   const brand = loadTenant(tenantId);
