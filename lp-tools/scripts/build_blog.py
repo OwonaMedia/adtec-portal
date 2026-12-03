@@ -136,7 +136,7 @@ def page(title, description, body, header, footer, prefix="", canonical="", extr
   <meta name="description" content="{esc(description)}">
   <meta name="theme-color" content="#1d3930"><title>{esc(title)}</title>
   {canon}<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description)}">{og}
-  <link rel="icon" href="assets/images/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/css/style.css"><script defer src="assets/js/script.js"></script>
+  <link rel="icon" href="favicon.ico"><link rel="stylesheet" href="assets/css/style.css"><script defer src="assets/js/script.js"></script>
   {extra_head}
 </head>
 <body>
