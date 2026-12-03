@@ -22,7 +22,7 @@ def reel(**kw):
          "captions": {"facebook": "fb https://x.test/b", "instagram": "ig Link in bio", "youtube": "yt #shorts", "tiktok": "tt Link in bio"},
          "authorName": "Etuge Lovert", "blogPath": "/blog/x?lang=en",
          "leaseUntil": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat().replace("+00:00", "Z"),
-         "branding": {"wordmark": "ADTEC", "cta": "Read more", "siteUrl": "https://adtec.example", "colors": {}}}
+         "branding": {"wordmark": "BRANDX", "cta": "Read more", "siteUrl": "https://adtec.example", "colors": {}}}
     r.update(kw)
     return r
 
@@ -103,7 +103,7 @@ def test_normalize_maps_contract_fields(mk):
     j = worker.normalize_reel(reel(), cfg)
     assert j["author"] == "Etuge Lovert" and j["lang"] == "en" and j["keywords"] == ["concrete blocks", "construction site"]
     assert j["hook"] == "Is your block strong enough?" and j["caption"].startswith("fb ")
-    assert cfg.brand_name == "ADTEC" and cfg.site_url == "adtec.example"
+    assert cfg.brand_name == "BRANDX" and cfg.site_url == "adtec.example"
 
 
 @pytest.mark.parametrize("author,lang,hint,expected", [

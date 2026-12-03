@@ -1,6 +1,6 @@
 # tenant-reels
 
-Reel worker for the Bauportal tenants (ADTEC `adtec.ndasi.com`, NHY `nhy.ndasi.com`), modelled on the NDASI reels
+Reel worker for the Bauportal tenants (tenant A `adtec.ndasi.com`, tenant B `nhy.ndasi.com`), modelled on the NDASI reels
 (`/opt/ndasi-content`) without touching them. One env file per tenant (`/etc/tenant-reels/<tenant>.env`, mode 600).
 
 ```
