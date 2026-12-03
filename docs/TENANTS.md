@@ -34,9 +34,11 @@ Danach schreibt `tenant_seeds` den Namen `<id>/<datei>`. Eine geänderte Seed-Da
 
 ## Cron
 
-`vercel.json` trägt zwei Cron-Jobs. Vercel ruft Cron per GET auf und sendet `Authorization: Bearer` mit `CRON_SECRET`, sobald die Variable gesetzt ist. `/api/jobs/deliver` akzeptiert deshalb GET und POST. `/api/health` bleibt GET.
+`vercel.json` enthält keinen Zeitplan. Entscheidung: keine Vercel-Crons und kein Vercel Pro. Der Versand und der Health-Check werden von cron auf dem Contabo-Server aufgerufen. Anleitung und Beispiel: `docs/CRON-CONTABO.md`, `ops/contabo/crontab.example`. Am Server wird nichts eingerichtet, solange Firmin das nicht freigibt.
 
-Stand 3. Dezember 2026, [Usage & Pricing for Cron Jobs](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing): Hobby darf einen Cron nur einmal am Tag planen, sonst schlägt das Deployment fehl. Pro und Enterprise erlauben eine Minute. `* * * * *` und `*/5 * * * *` brauchen daher Pro. Auf Hobby diese Einträge vor dem Deploy entfernen oder den Plan wechseln. Die Jobs selbst sind in der Doku beschrieben und laufen nur mit gültigem `CRON_SECRET`.
+`/api/jobs/deliver` (GET und POST) und `/api/health` (GET) sind von außen erreichbar. Beide verlangen `Authorization: Bearer` mit `CRON_SECRET` aus der Umgebung dieses Mandanten. Der Vergleich hasht beide Seiten und ist zeitkonstant. Fehlt die Variable, antwortet der Versand mit 503 und sendet nichts. Ein falscher Header ergibt 401.
+
+Der Health-Check nennt nur Zähler zum Versandstau, keine Personendaten. Öffentlich ist er trotzdem nicht: jeder Aufruf liest die Datenbank. Dieselbe Absicherung wie beim Versand verhindert das. Die Ruhezeit 00:30–07:00 CET gilt nur für den Versand, weil der Nachrichten an Endkunden schickt. Der Health-Check sendet keine Nachricht und hat diese Pause nicht.
 
 ## Tests
 

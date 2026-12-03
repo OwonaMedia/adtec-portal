@@ -1,0 +1,23 @@
+# BEISPIEL. Nicht installiert.
+# Am Server nichts einrichten, solange Firmin das nicht freigibt.
+# Geheimnis je Mandant ausserhalb des Repos, chmod 600:
+#   /etc/portal-cron/adtec.env und /etc/portal-cron/nhy.env
+# Jede Datei enthaelt nur: CRON_SECRET=<derselbe Wert wie im Vercel-Projekt dieses Mandanten>
+# Logs: nur HTTP-Status. Kein curl -v, kein set -x, das Geheimnis steht nicht in der Crontab.
+
+SHELL=/bin/bash
+CRON_TZ=CET
+
+# adtec: Versand an Endkunden. Ruhezeit 00:30–07:00 CET, deshalb kein Lauf von 00:30 bis 06:59.
+0-29 0 * * * set -a; . /etc/portal-cron/adtec.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://adtec.ndasi.com/api/jobs/deliver >> /var/log/portal-cron/adtec-deliver.log 2>&1
+* 7-23 * * * set -a; . /etc/portal-cron/adtec.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://adtec.ndasi.com/api/jobs/deliver >> /var/log/portal-cron/adtec-deliver.log 2>&1
+
+# adtec: Health sendet keine Nachricht. Keine Ruhezeit. Alle 5 Minuten.
+*/5 * * * * set -a; . /etc/portal-cron/adtec.env; set +a; curl --fail --silent --show-error --max-time 20 --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://adtec.ndasi.com/api/health >> /var/log/portal-cron/adtec-health.log 2>&1
+
+# nhy: Versand an Endkunden. Dieselbe Ruhezeit, eigenes Geheimnis, eigene Adresse.
+0-29 0 * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/jobs/deliver >> /var/log/portal-cron/nhy-deliver.log 2>&1
+* 7-23 * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 50 --request POST --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/jobs/deliver >> /var/log/portal-cron/nhy-deliver.log 2>&1
+
+# nhy: Health, alle 5 Minuten, auch in der Ruhezeit.
+*/5 * * * * set -a; . /etc/portal-cron/nhy.env; set +a; curl --fail --silent --show-error --max-time 20 --header "Authorization: Bearer ${CRON_SECRET}" --output /dev/null --write-out '%{http_code}\n' https://nhy.ndasi.com/api/health >> /var/log/portal-cron/nhy-health.log 2>&1

@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-03 – Cron von Vercel nach Contabo
+
+- Was: Zeitplan aus `vercel.json` entfernt. `/api/jobs/deliver` und `/api/health` prüfen `Authorization: Bearer` gegen `CRON_SECRET` zeitkonstant. Fehlt die Variable, antwortet der Versand mit 503. Beispiel für den Contabo-Cron in `docs/CRON-CONTABO.md` und `ops/contabo/crontab.example`.
+- Warum: Keine Vercel-Crons und kein Vercel Pro. Der Hobby-Deploy soll nicht am Minuten-Cron scheitern. Der Aufruf kommt vom Server, nach Freigabe.
+- Wo: `vercel.json`, `lib/cron-auth.ts`, `app/api/jobs/deliver/route.ts`, `app/api/health/route.ts`, `docs/CRON-CONTABO.md`, `ops/contabo/crontab.example`, `docs/TENANTS.md`, `docs/UEBERGABE.md`.
+- Backup: Keine Datenbank, kein DNS, kein Server, keine Vercel-Einstellungen angefasst. Das Beispiel ist nicht installiert.
+- Freigabe: Keine. Firmin hat den Weg entschieden, die Einrichtung am Server bleibt offen.
+- Status: Pull Request offen, nicht gemergt.
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/1
+
 ## 2026-12-03 – Telegram-Nutzername je Mandant
 
 - Was: Öffentlicher Telegram-Nutzername in `tenants/<id>/config.json` (`telegramUsername`). Start-Link liest ihn von dort. Token und Webhook-Geheimnis bleiben Umgebungsvariablen.

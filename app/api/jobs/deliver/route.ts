@@ -1,20 +1,14 @@
-import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { deliverAnswers, deliverQueued } from "@/lib/codes-service";
+import { cronGate } from "@/lib/cron-auth";
 import { sendText } from "@/lib/messaging";
 
 export const dynamic = "force-dynamic";
 
-// Versand-Job (Cron, z. B. jede Minute). Nur mit CRON_SECRET; ohne gesetztes Secret immer 403.
-function ok(h: string | null): boolean {
-  const s = process.env.CRON_SECRET;
-  const given = (h ?? "").replace(/^Bearer /, "");
-  if (!s || !given) return false;
-  const a = Buffer.from(given), b = Buffer.from(s);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-async function run() {
+// Externer Cron (Contabo). CRON_SECRET kommt aus der Umgebung dieses Mandanten.
+async function run(req: Request) {
+  const denied = cronGate(req.headers.get("authorization"), process.env.CRON_SECRET);
+  if (denied) return denied;
   const sql = db();
   const tg = await deliverQueued(sql, "telegram", (id, t) => sendText("telegram", id, t));
   const fb = await deliverQueued(sql, "messenger", (id, t) => sendText("messenger", id, t));
@@ -22,13 +16,10 @@ async function run() {
   return Response.json({ telegram: tg, messenger: fb, answers: ans });
 }
 
-// Vercel-Cron ruft GET auf. POST bleibt fuer einen externen Cron.
 export async function GET(req: Request) {
-  if (!ok(req.headers.get("authorization"))) return new Response("forbidden", { status: 403 });
-  return run();
+  return run(req);
 }
 
 export async function POST(req: Request) {
-  if (!ok(req.headers.get("authorization"))) return new Response("forbidden", { status: 403 });
-  return run();
+  return run(req);
 }
