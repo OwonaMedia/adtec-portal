@@ -20,7 +20,8 @@ test("es gibt 6 Stile, jeder mit Name, Beschreibung, Farbe und Mustern", () => {
   assert.equal(THEMES.length, 6);
   assert.equal(new Set(THEMES.map((t) => t.id)).size, 6);
   for (const t of THEMES) {
-    assert.ok(t.label, `${t.id} ohne Name`);
+    assert.ok(t.labelEn && t.labelFr, `${t.id} ohne Name`);
+    assert.ok(!/[äöüÄÖÜß]/.test(t.labelEn + t.labelFr), `${t.id} label contains German characters`);
     assert.ok(t.descriptionEn && t.descriptionFr, `${t.id} ohne Beschreibung`);
     assert.match(t.themeColor, /^#[0-9A-Fa-f]{6}$/, `${t.id} ohne theme-color`);
     assert.equal(t.swatches.length, 3, `${t.id} ohne 3 Musterfarben`);

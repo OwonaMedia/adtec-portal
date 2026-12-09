@@ -107,7 +107,7 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
                 <span key={c} style={{ display: "inline-block", width: 28, height: 28, borderRadius: 4, background: c, border: "1px solid #ddd" }} />
               ))}
             </p>
-            <p style={{ margin: "0 0 4px" }}><strong>{t.label}</strong>{t.id === currentTheme ? ` (${copy.current})` : null}</p>
+            <p style={{ margin: "0 0 4px" }}><strong>{lang === "en" ? t.labelEn : t.labelFr}</strong>{t.id === currentTheme ? ` (${copy.current})` : null}</p>
             <p className="muted small" style={{ margin: "0 0 10px" }}>{lang === "en" ? t.descriptionEn : t.descriptionFr}</p>
             <p className="inline" style={{ margin: 0 }}><button disabled={t.id === currentTheme}>{copy.save}</button></p>
           </form>

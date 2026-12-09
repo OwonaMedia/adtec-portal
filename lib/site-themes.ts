@@ -17,7 +17,8 @@ export const isTheme = (v: string): v is ThemeId => (THEME_IDS as readonly strin
 
 export type SiteTheme = {
   id: ThemeId;
-  label: string;
+  labelEn: string;
+  labelFr: string;
   descriptionEn: string;
   descriptionFr: string;
   themeColor: string;
@@ -28,7 +29,8 @@ export type SiteTheme = {
 export const THEMES: SiteTheme[] = [
   {
     id: "classic",
-    label: "Klassisch",
+    labelEn: "Classic",
+    labelFr: "Classique",
     descriptionEn: "Today's look: deep green, cream and gold.",
     descriptionFr: "L'apparence actuelle : vert foncé, crème et doré.",
     themeColor: "#1d3930",
@@ -37,7 +39,8 @@ export const THEMES: SiteTheme[] = [
   },
   {
     id: "nordic",
-    label: "Nordisch Klar",
+    labelEn: "Nordic Clear",
+    labelFr: "Nordique Clair",
     descriptionEn: "Bright and minimal: lots of white space, one blue accent.",
     descriptionFr: "Clair et minimaliste : beaucoup d'espace blanc, un seul accent bleu.",
     themeColor: "#ffffff",
@@ -92,7 +95,8 @@ input,textarea{border:1px solid #D1D5DB;background:#fff}
   },
   {
     id: "midnight",
-    label: "Mitternacht Elegant",
+    labelEn: "Midnight Elegant",
+    labelFr: "Minuit Élégant",
     descriptionEn: "Dark and premium: near-black background, brass gold accents.",
     descriptionFr: "Sombre et raffiné : fond presque noir, accents dorés.",
     themeColor: "#0E0E10",
@@ -156,7 +160,8 @@ input,textarea{border:1px solid #3F3F46;background:#0E0E10;color:#F5F5F4}
   },
   {
     id: "terracotta",
-    label: "Terrakotta Editorial",
+    labelEn: "Terracotta Editorial",
+    labelFr: "Terracotta Éditorial",
     descriptionEn: "Warm and editorial: warm paper white, terracotta accent, square cards.",
     descriptionFr: "Chaud et éditorial : blanc papier, accent terracotta, cartes carrées.",
     themeColor: "#F9F8F6",
@@ -213,7 +218,8 @@ h1,h2,h3{letter-spacing:-.02em}
   },
   {
     id: "bold",
-    label: "Baustelle Bold",
+    labelEn: "Bold Construction",
+    labelFr: "Chantier Audacieux",
     descriptionEn: "Bold and industrial: black background, signal orange, uppercase headlines.",
     descriptionFr: "Franc et industriel : fond noir, orange vif, titres en majuscules.",
     themeColor: "#000000",
@@ -279,7 +285,8 @@ input,textarea{border:1px solid #3A3A3A;background:#000;color:#fff}
   },
   {
     id: "mono",
-    label: "Mono Schlicht",
+    labelEn: "Mono Plain",
+    labelFr: "Mono Sobre",
     descriptionEn: "Plain and calm: black, white and grey only, no colour accent.",
     descriptionFr: "Sobre et calme : noir, blanc et gris uniquement, aucun accent coloré.",
     themeColor: "#ffffff",
