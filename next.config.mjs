@@ -29,7 +29,7 @@ const publicSite = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.unsplash.com; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
 ];
-const SEGMENTS = "dashboard|tasks|permits|budget|risks|diary|documents|messages|team|codes|my|chat|files|login|invite|reset|c|api|content";
+const SEGMENTS = "dashboard|tasks|permits|budget|risks|diary|documents|messages|team|codes|my|chat|files|login|invite|reset|c|api|content|site";
 const APP = `(${SEGMENTS})`;
 
 const tenantTrace = [
@@ -45,6 +45,8 @@ const tracedRoutes = [
   "/content",
   "/blog",
   "/blog/[slug]",
+  "/site",
+  "/site-page/[page]",
 ];
 
 export default {
@@ -58,9 +60,9 @@ export default {
     return {
       beforeFiles: [
         { source: "/sitemap.xml", destination: "/site-sitemap" },
-      ],
-      afterFiles: [
-        { source: "/", destination: "/index.html" },
+        // Seiten mit Änderungen aus /site. Fehlt die Datenbank, kommt das Original.
+        { source: "/", destination: "/site-page/index" },
+        { source: "/:page(index|services|portfolio|faq|about|contact).html", destination: "/site-page/:page" },
       ],
     };
   },

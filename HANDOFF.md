@@ -6,7 +6,7 @@ Der Kern ist ein Repository. `TENANT_ID` wählt `tenants/<id>/`. Mandanten sind 
 
 ## Schema
 
-Migrationen `migrations/0001` bis `migrations/0024`. Eine neue Datei bekommt die nächste Nummer. `schema_migrations` speichert nur den Dateinamen. Eine schon eingetragene Datei läuft nicht erneut. Wissens-Seeds gehören nach `tenants/<id>/seeds/`.
+Migrationen `migrations/0001` bis `migrations/0025`. Eine neue Datei bekommt die nächste Nummer. `schema_migrations` speichert nur den Dateinamen. Eine schon eingetragene Datei läuft nicht erneut. Wissens-Seeds gehören nach `tenants/<id>/seeds/`.
 
 ## Betrieb
 

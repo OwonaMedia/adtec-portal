@@ -40,13 +40,14 @@ const MENU_CSS = `
 
 export default function Shell({
   user, active, children,
-}: { user: User; active: ModuleKey | "messages" | "guide" | "chat" | "account" | "content"; children: React.ReactNode }) {
+}: { user: User; active: ModuleKey | "messages" | "guide" | "chat" | "account" | "content" | "site"; children: React.ReactNode }) {
   const t = translator(user.lang);
   const back = active === "messages" ? "/messages"
     : active === "guide" ? "/guide"
     : active === "chat" ? "/chat"
     : active === "account" ? "/account"
     : active === "content" ? "/content"
+    : active === "site" ? "/site"
     : HREF[active];
   return (
     <>
@@ -70,6 +71,11 @@ export default function Shell({
             {["owner", "director", "marketer"].includes(user.role) && (
               <Link href="/content" aria-current={active === "content" ? "page" : undefined} className={active === "content" ? "on" : ""}>
                 {user.lang === "fr" ? "Contenus" : "Content"}
+              </Link>
+            )}
+            {user.role === "owner" && (
+              <Link href="/site" aria-current={active === "site" ? "page" : undefined} className={active === "site" ? "on" : ""}>
+                {user.lang === "fr" ? "Site web" : "Website"}
               </Link>
             )}
             {user.role !== "client" && (
