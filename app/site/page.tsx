@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import Shell from "@/components/Shell";
 import { currentUser } from "@/lib/session";
-import { loadOverrides, slotsOf } from "@/lib/site-content";
+import { loadOverrides, loadTheme, slotsOf } from "@/lib/site-content";
 import { SITE_PAGES, effectiveValues, isSitePage, MAX_TEXT, type SitePage } from "@/lib/site-content-core";
-import { resetSlot, saveImage, saveText } from "./actions";
+import { THEMES } from "@/lib/site-themes";
+import { resetSlot, saveImage, saveText, saveTheme } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,8 @@ const COPY = {
       unknown: "this field does not exist on the page", nothing: "choose a picture or write a description",
     } as Record<string, string>,
     note: "Legal notice, privacy pages and blog posts are not edited here.",
+    theme: "Website style", themeLead: "One style for all pages of this site. A change is live within about a minute.",
+    standard: "Back to standard", current: "Current",
   },
   fr: {
     h: "Site web", lead: "Modifiez les textes et les images des pages publiques. Une modification est en ligne en une minute environ.",
@@ -41,6 +44,8 @@ const COPY = {
       unknown: "ce champ n'existe pas sur la page", nothing: "choisissez une image ou écrivez une description",
     } as Record<string, string>,
     note: "Les mentions légales, la protection des données et les articles de blog ne se modifient pas ici.",
+    theme: "Style du site", themeLead: "Un style pour toutes les pages de ce site. Une modification est en ligne en une minute environ.",
+    standard: "Revenir au style standard", current: "Actuel",
   },
 } as const;
 
@@ -61,6 +66,7 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
   const overrides = await loadOverrides(page);
   const now = effectiveValues(slots, overrides);
   const changed = new Set(overrides.map((o) => o.slot));
+  const currentTheme = await loadTheme();
   const meta = slots.filter((s) => s.kind === "meta");
   const texts = slots.filter((s) => s.kind === "text");
   const images = slots.filter((s) => s.kind === "image");
@@ -89,6 +95,28 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
       ) : null}
       <p className="muted small">{copy.note}</p>
       <p className="muted small">{copy.translateHint}</p>
+
+      <h2>{copy.theme}</h2>
+      <p className="muted small">{copy.themeLead}</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12 }}>
+        {THEMES.map((t) => (
+          <form key={t.id} action={saveTheme} className="card" style={{ margin: 0 }}>
+            <input type="hidden" name="theme" value={t.id} />
+            <p style={{ display: "flex", gap: 6, margin: "0 0 10px" }}>
+              {t.swatches.map((c) => (
+                <span key={c} style={{ display: "inline-block", width: 28, height: 28, borderRadius: 4, background: c, border: "1px solid #ddd" }} />
+              ))}
+            </p>
+            <p style={{ margin: "0 0 4px" }}><strong>{t.label}</strong>{t.id === currentTheme ? ` (${copy.current})` : null}</p>
+            <p className="muted small" style={{ margin: "0 0 10px" }}>{lang === "en" ? t.descriptionEn : t.descriptionFr}</p>
+            <p className="inline" style={{ margin: 0 }}><button disabled={t.id === currentTheme}>{copy.save}</button></p>
+          </form>
+        ))}
+      </div>
+      <form action={saveTheme} className="inline" style={{ marginTop: 10 }}>
+        <input type="hidden" name="theme" value="classic" />
+        <button className="secondary" disabled={currentTheme === "classic"}>{copy.standard}</button>
+      </form>
 
       {meta.length > 0 && <h2>{copy.meta}</h2>}
       {meta.map((s) => s.kind === "meta" && (
