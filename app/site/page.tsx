@@ -14,7 +14,10 @@ const COPY = {
     meta: "Page title and description (search results)", texts: "Texts", images: "Pictures",
     title: "Page title", description: "Page description", en: "English", fr: "French", alt: "Picture description (alt text)",
     file: "New picture (JPG, PNG or WebP, max 3.5 MB)", save: "Save", reset: "Back to original", changed: "Changed",
-    ok: "Saved.", resetDone: "Restored the original.", err: "Not saved: ",
+    translateHint: "Change one language and save: the other language is translated automatically. Change both to keep your own wording.",
+    ok: "Saved.", translated: "Saved. The other language was translated automatically, please check it.",
+    notranslation: "Saved, but the other language could not be translated and stays as it was. Please edit it yourself.",
+    unchangedMsg: "Nothing was changed.", resetDone: "Restored the original.", err: "Not saved: ",
     codes: {
       empty: "the text is empty", long: "the text is too long", chars: "the text has unsupported characters",
       type: "the file is not a JPG, PNG or WebP picture", size: "the file is larger than 3.5 MB",
@@ -28,7 +31,10 @@ const COPY = {
     meta: "Titre et description de la page (moteurs de recherche)", texts: "Textes", images: "Images",
     title: "Titre de la page", description: "Description de la page", en: "Anglais", fr: "Français", alt: "Description de l'image (texte alternatif)",
     file: "Nouvelle image (JPG, PNG ou WebP, 3,5 Mo max.)", save: "Enregistrer", reset: "Revenir à l'original", changed: "Modifié",
-    ok: "Enregistré.", resetDone: "Original rétabli.", err: "Non enregistré : ",
+    translateHint: "Modifiez une langue puis enregistrez : l'autre langue est traduite automatiquement. Modifiez les deux pour garder vos propres mots.",
+    ok: "Enregistré.", translated: "Enregistré. L'autre langue a été traduite automatiquement, merci de la relire.",
+    notranslation: "Enregistré, mais l'autre langue n'a pas pu être traduite et reste inchangée. Merci de la modifier vous-même.",
+    unchangedMsg: "Rien n'a été modifié.", resetDone: "Original rétabli.", err: "Non enregistré : ",
     codes: {
       empty: "le texte est vide", long: "le texte est trop long", chars: "le texte contient des caractères non pris en charge",
       type: "le fichier n'est pas une image JPG, PNG ou WebP", size: "le fichier dépasse 3,5 Mo",
@@ -76,11 +82,13 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
         ))}
       </p>
       {message ? (
-        <p className={message === "saved" || message === "reset" ? "muted" : "error"} role="status">
-          {message === "saved" ? copy.ok : message === "reset" ? copy.resetDone : `${copy.err}${copy.codes[message] ?? message}`}
+        <p className={["saved", "reset", "translated", "unchanged"].includes(message) ? "muted" : "error"} role="status">
+          {message === "saved" ? copy.ok : message === "translated" ? copy.translated : message === "notranslation" ? copy.notranslation
+            : message === "unchanged" ? copy.unchangedMsg : message === "reset" ? copy.resetDone : `${copy.err}${copy.codes[message] ?? message}`}
         </p>
       ) : null}
       <p className="muted small">{copy.note}</p>
+      <p className="muted small">{copy.translateHint}</p>
 
       {meta.length > 0 && <h2>{copy.meta}</h2>}
       {meta.map((s) => s.kind === "meta" && (

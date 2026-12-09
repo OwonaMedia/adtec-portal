@@ -3,10 +3,13 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { audit, currentUser } from "@/lib/session";
-import { slotsOf } from "@/lib/site-content";
+import { loadOverrides, slotsOf } from "@/lib/site-content";
+import { translateText } from "@/lib/site-translate";
 import {
-  MAX_IMAGE_BYTES, MAX_META_DESCRIPTION, checkText, detectImage, isSitePage, type SitePage,
+  MAX_IMAGE_BYTES, MAX_META_DESCRIPTION, checkText, detectImage, effectiveValues, isSitePage, type SitePage,
 } from "@/lib/site-content-core";
+
+const norm = (s: string) => s.replace(/\s+/g, " ").trim();
 
 async function owner() {
   const user = await currentUser();
@@ -35,21 +38,49 @@ export async function saveText(form: FormData) {
   const { page, slot, kind } = known(form);
   if (kind === "image") back(page, "unknown", slot);
   const sql = db();
-  const langs = kind === "meta" ? (["en"] as const) : (["en", "fr"] as const);
-  const values: { lang: "en" | "fr"; value: string }[] = [];
-  for (const lang of langs) {
-    const max = slot === "m_description" ? MAX_META_DESCRIPTION : undefined;
-    const checked = checkText(String(form.get(lang) ?? ""), max);
+  const put = (lang: "en" | "fr", value: string) => sql`insert into site_content (page, slot, lang, value, updated_by)
+    values (${page}, ${slot}, ${lang}, ${value}, ${user.id})
+    on conflict (page, slot, lang) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
+
+  if (kind === "meta") {
+    const checked = checkText(String(form.get("en") ?? ""), slot === "m_description" ? MAX_META_DESCRIPTION : undefined);
     if (!checked.ok) back(page, checked.code, slot);
-    values.push({ lang, value: checked.value });
+    await put("en", checked.value);
+    await audit(user.id, "site_text", `${page}/${slot}`);
+    back(page, "saved", slot);
   }
-  for (const { lang, value } of values) {
-    await sql`insert into site_content (page, slot, lang, value, updated_by)
-      values (${page}, ${slot}, ${lang}, ${value}, ${user.id})
-      on conflict (page, slot, lang) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
+
+  const en = checkText(String(form.get("en") ?? ""));
+  if (!en.ok) back(page, en.code, slot);
+  const fr = checkText(String(form.get("fr") ?? ""));
+  if (!fr.ok) back(page, fr.code, slot);
+
+  // Was die Seite heute zeigt. Nur die Sprache, die der Owner geändert hat, gilt als Vorlage.
+  const now = effectiveValues(slotsOf(page), await loadOverrides(page)).text[slot];
+  const enChanged = norm(en.value) !== norm(now.en);
+  const frChanged = norm(fr.value) !== norm(now.fr);
+  if (!enChanged && !frChanged) back(page, "unchanged", slot);
+
+  let outEn = en.value;
+  let outFr = fr.value;
+  let code = "saved";
+  if (enChanged !== frChanged) {
+    const from = enChanged ? "en" : "fr";
+    const to = enChanged ? "fr" : "en";
+    const translated = await translateText(enChanged ? en.value : fr.value, from, to);
+    if (translated) {
+      if (enChanged) outFr = translated; else outEn = translated;
+      code = "translated";
+    } else {
+      // Die andere Sprache bleibt, wie sie war. Der Owner schreibt sie selbst.
+      if (enChanged) outFr = now.fr; else outEn = now.en;
+      code = "notranslation";
+    }
   }
-  await audit(user.id, "site_text", `${page}/${slot}`);
-  back(page, "saved", slot);
+  await put("en", outEn);
+  await put("fr", outFr);
+  await audit(user.id, "site_text", `${page}/${slot}${code === "translated" ? " (auto-translated)" : ""}`);
+  back(page, code, slot);
 }
 
 export async function saveImage(form: FormData) {

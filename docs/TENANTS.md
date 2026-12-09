@@ -32,6 +32,10 @@ Die Seiten laufen über die Route `/site-page/<seite>` (Rewrites in `next.config
 
 Ein Platz hat einen Schlüssel aus dem Originaltext (Text, Bildadresse). Ändert jemand den Originaltext in `tenants/<id>/public/`, gehört die alte Änderung zu einem Platz, den es nicht mehr gibt, und bleibt wirkungslos. Gleiche Texte auf einer Seite sind ein Platz (zum Beispiel eine Menüzeile). Geändert werden nur Elemente mit `data-fr` ohne Unterelemente, Bilder (`<img>`), `<title>` und `<meta name="description">`. Bilder kommen als JPG, PNG oder WebP bis 3,5 MB in `media_assets` und werden über `/media/<id>` ausgeliefert. Der Dateikopf entscheidet über das Format. Eingaben sind reiner Text und werden beim Ausliefern maskiert.
 
+Ein Bild gilt für Englisch und Französisch zugleich (eine Zeile mit `lang = 'all'`). Der Alternativtext ist ebenfalls einer für beide Sprachen.
+
+Übersetzung: Ändert der Owner nur eine Sprache eines Textes, übersetzt das Modell sie nach dem Speichern in die andere (`lib/site-translate.ts`, dasselbe `DEEPSEEK_API_KEY` wie beim Blog, siehe `docs/SOCIAL.md`). Ändert er beide, gelten seine Worte. Fehlt der Schlüssel oder schlägt der Aufruf fehl, wird nur die geänderte Sprache gespeichert, die andere bleibt wie sie war, und die Seite sagt das. Die Übersetzung steht als normale Zeile in `site_content` und lässt sich danach von Hand ändern. Im `audit_log` steht `(auto-translated)`. Titel und Beschreibung der Seite sind nur Englisch und werden nicht übersetzt.
+
 Nicht editierbar: Impressum, Datenschutz, Blog (eigener Ablauf unter `/content`), Menü- und Fußzeilenlinks ohne Text. Kontaktdaten stehen weiter nur in den HTML-Dateien. Ändert der Owner sie unter `/site`, ist das seine Entscheidung und steht im `audit_log` (`site_text`, `site_image`, `site_reset`).
 
 ## Migrationen
