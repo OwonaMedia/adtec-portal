@@ -18,4 +18,4 @@ export function middleware(req: NextRequest) {
   return NextResponse.redirect(new URL("/login", req.url));
 }
 
-export const config = { matcher: ["/(dashboard|tasks|permits|budget|risks|diary|documents|messages|team|codes|my|chat|files|account|content)(/.*)?", "/login", "/invite/:path*", "/reset/:path*", "/blog", "/blog/:path*"] };
+export const config = { matcher: ["/(dashboard|tasks|permits|budget|risks|diary|documents|messages|team|codes|my|chat|files|account|content|site)(/.*)?", "/login", "/invite/:path*", "/reset/:path*", "/blog", "/blog/:path*"] };

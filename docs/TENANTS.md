@@ -24,6 +24,20 @@ Neue Kundennummern nutzen `customerNoPrefix` aus `config.json`. ADTEC bleibt `AD
 4. `TENANT_ID=<id> npm run build` und `TENANT_ID=<id> npm test`.
 5. Cron erst nach dem Plan prüfen (unten). Livegang, DNS, neue Schlüssel und Echtdaten bleiben freigabepflichtig. Bis die offenen Nachweislücken unten geschlossen sind: blockiert, kein Livegang.
 
+## Texte und Bilder der Webseite ändern (Owner)
+
+Der Owner ändert unter `/site` die Texte (Englisch und Französisch), die Bilder und Titel und Beschreibung der Seiten Home, Services, Projects, FAQ, About und Contact. Die Originale bleiben unverändert in `tenants/<id>/public/`. Eine Änderung steht als Zeile in `site_content` (Migration `0025`), eine Zeile löschen ("Zurück zum Original") stellt das Original wieder her.
+
+Die Seiten laufen über die Route `/site-page/<seite>` (Rewrites in `next.config.mjs`). Sie liest das Original, setzt die Zeilen aus `site_content` ein und liefert das HTML mit `s-maxage=60`. Eine Änderung ist deshalb nach etwa einer Minute sichtbar. Fehlt die Datenbank oder schlägt die Abfrage fehl, kommt das Original.
+
+Ein Platz hat einen Schlüssel aus dem Originaltext (Text, Bildadresse). Ändert jemand den Originaltext in `tenants/<id>/public/`, gehört die alte Änderung zu einem Platz, den es nicht mehr gibt, und bleibt wirkungslos. Gleiche Texte auf einer Seite sind ein Platz (zum Beispiel eine Menüzeile). Geändert werden nur Elemente mit `data-fr` ohne Unterelemente, Bilder (`<img>`), `<title>` und `<meta name="description">`. Bilder kommen als JPG, PNG oder WebP bis 3,5 MB in `media_assets` und werden über `/media/<id>` ausgeliefert. Der Dateikopf entscheidet über das Format. Eingaben sind reiner Text und werden beim Ausliefern maskiert.
+
+Ein Bild gilt für Englisch und Französisch zugleich (eine Zeile mit `lang = 'all'`). Der Alternativtext ist ebenfalls einer für beide Sprachen.
+
+Übersetzung: Ändert der Owner nur eine Sprache eines Textes, übersetzt das Modell sie nach dem Speichern in die andere (`lib/site-translate.ts`, dasselbe `DEEPSEEK_API_KEY` wie beim Blog, siehe `docs/SOCIAL.md`). Ändert er beide, gelten seine Worte. Fehlt der Schlüssel oder schlägt der Aufruf fehl, wird nur die geänderte Sprache gespeichert, die andere bleibt wie sie war, und die Seite sagt das. Die Übersetzung steht als normale Zeile in `site_content` und lässt sich danach von Hand ändern. Im `audit_log` steht `(auto-translated)`. Titel und Beschreibung der Seite sind nur Englisch und werden nicht übersetzt.
+
+Nicht editierbar: Impressum, Datenschutz, Blog (eigener Ablauf unter `/content`), Menü- und Fußzeilenlinks ohne Text. Kontaktdaten stehen weiter nur in den HTML-Dateien. Ändert der Owner sie unter `/site`, ist das seine Entscheidung und steht im `audit_log` (`site_text`, `site_image`, `site_reset`).
+
 ## Migrationen
 
 `scripts/migrate.mjs` führt `migrations/*.sql` der Reihe nach aus und merkt sich in `schema_migrations` nur den Dateinamen, ohne Prüfsumme. Eine schon eingetragene Datei läuft nie wieder, auch wenn sich der Text ändert. Deshalb bleiben die historischen Nummern `0001` bis `0020` stehen. Die Wissens-Inserts aus `0013`, `0014`, `0019` und `0020` sind aus den gemeinsamen Dateien in `tenants/<id>/seeds/` gewandert. Auf einer Datenbank, die diese Nummern schon angewendet hat, bleiben die alten Zeilen liegen; der Seed fügt nur ein, was nach Titel und Sprache noch fehlt (`where not exists`). Eine neue Datenbank bekommt das Schema aus den Migrationen und die Texte nur aus dem Seed des gewählten Mandanten.
