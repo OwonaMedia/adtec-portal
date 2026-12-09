@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { audit, currentUser } from "@/lib/session";
 import { loadOverrides, slotsOf } from "@/lib/site-content";
 import { translateText } from "@/lib/site-translate";
+import { isTheme } from "@/lib/site-themes";
 import {
   MAX_IMAGE_BYTES, MAX_META_DESCRIPTION, checkText, detectImage, effectiveValues, isSitePage, type SitePage,
 } from "@/lib/site-content-core";
@@ -124,4 +125,16 @@ export async function resetSlot(form: FormData) {
   await db()`delete from site_content where page = ${page} and slot = ${slot}`;
   await audit(user.id, "site_reset", `${page}/${slot}`);
   back(page, "reset", slot);
+}
+
+// Website-Stil für alle 6 Seiten zugleich. Nur Namen aus der Allowlist kommen in die Tabelle.
+export async function saveTheme(form: FormData) {
+  const user = await owner();
+  const theme = String(form.get("theme") ?? "");
+  if (!isTheme(theme)) redirect("/site?m=unknown");
+  await db()`insert into site_settings (key, value, updated_by)
+    values ('theme', ${theme}, ${user.id})
+    on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
+  await audit(user.id, "site_theme", theme);
+  redirect("/site?m=saved");
 }

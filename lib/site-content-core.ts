@@ -3,6 +3,7 @@
 // oder Titel und Beschreibung im Kopf der Seite. Der Schlüssel kommt aus dem Originaltext, nicht
 // aus der Position. Ein Umbau der Seite verschiebt deshalb keine Änderungen.
 import { createHash } from "node:crypto";
+import { themeById, type SiteTheme, type ThemeId } from "./site-themes";
 
 export const SITE_PAGES = ["index", "services", "portfolio", "faq", "about", "contact"] as const;
 export type SitePage = (typeof SITE_PAGES)[number];
@@ -145,6 +146,28 @@ export function applyOverrides(html: string, overrides: Override[]): string {
 }
 
 export type TextCheck = { ok: true; value: string } | { ok: false; code: "empty" | "long" | "chars" };
+
+// Hängt das Theme-CSS hinter das Mandanten-CSS und setzt die theme-color.
+// Klassisch (kein Override) oder ein HTML ohne Mandanten-CSS kommt unverändert zurück.
+export function applyTheme(html: string, theme: ThemeId | SiteTheme): string {
+  const t = typeof theme === "string" ? themeById(theme) : theme;
+  if (!t.css) return html;
+  const link = /<link\b[^>]*href="assets\/css\/style\.css"[^>]*>/i.exec(html);
+  if (!link) return html;
+  // renderPage läuft immer auf dem Original, aber doppelt darf der Link nie stehen.
+  // Steht schon ein Theme-Link da, wird er ersetzt statt ein zweiter angehängt.
+  const existing = /\/theme\/[a-z]+/.exec(html);
+  if (existing) return html.replace(existing[0], `/theme/${t.id}`).replace(
+    /<meta\b[^>]*name="theme-color"[^>]*>/i,
+    (tag) => tag.replace(/\bcontent="[^"]*"/i, `content="${t.themeColor}"`),
+  );
+  const out = html.replace(link[0], `${link[0]}<link rel="stylesheet" href="/theme/${t.id}">`);
+  return out.replace(
+    /<meta\b[^>]*name="theme-color"[^>]*>/i,
+    (tag) => tag.replace(/\bcontent="[^"]*"/i, `content="${t.themeColor}"`),
+  );
+}
+
 
 // Eingaben aus dem Formular. Kein HTML: Zeichen werden beim Ausliefern maskiert.
 export function checkText(raw: string, max = MAX_TEXT): TextCheck {
