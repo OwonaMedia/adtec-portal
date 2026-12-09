@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { db } from "./db";
 import { hasDatabase } from "./blog-read";
 import { tenantIdFrom } from "./tenant";
-import { applyOverrides, extractSlots, isSitePage, type Override, type Slot, type SitePage } from "./site-content-core";
+import { applyOverrides, applyTheme, extractSlots, isSitePage, type Override, type Slot, type SitePage } from "./site-content-core";
+import { DEFAULT_THEME, isTheme, type ThemeId } from "./site-themes";
 
 // Das Original liegt unter tenants/<id>/public/. next.config.mjs legt es in den Trace der Routen.
 export function readOriginal(page: SitePage, env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): string {
@@ -22,12 +23,25 @@ export async function loadOverrides(page: SitePage): Promise<Override[]> {
   }));
 }
 
+// Gewählter Website-Stil aus site_settings (key = 'theme').
+// Fehlt die Zeile oder die Datenbank, gilt der Standard – nie eine leere Seite.
+export async function loadTheme(): Promise<ThemeId> {
+  if (!hasDatabase()) return DEFAULT_THEME;
+  try {
+    const rows = await db()`select value from site_settings where key = 'theme'`;
+    const v = rows.length ? String(rows[0].value) : "";
+    return isTheme(v) ? v : DEFAULT_THEME;
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
 // Öffentliche Auslieferung. Ein Datenbankfehler zeigt das Original, nie eine leere Seite.
 export async function renderPage(page: string): Promise<string | null> {
   if (!isSitePage(page)) return null;
   const html = readOriginal(page);
   try {
-    return applyOverrides(html, await loadOverrides(page));
+    return applyTheme(applyOverrides(html, await loadOverrides(page)), await loadTheme());
   } catch {
     return html;
   }
