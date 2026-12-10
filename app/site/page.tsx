@@ -24,7 +24,8 @@ const COPY = {
       type: "the file is not a JPG, PNG or WebP picture", size: "the file is larger than 3.5 MB",
       unknown: "this field does not exist on the page", nothing: "choose a picture or write a description",
     } as Record<string, string>,
-    note: "Legal notice, privacy pages and blog posts are not edited here.",
+    note: "Legal notice and privacy pages are not edited here. Blog posts live under Blog posts below.",
+    blog: "Blog posts",
     theme: "Website style", themeLead: "One style for all pages of this site. A change is live within about a minute.",
     standard: "Back to standard", current: "Current",
   },
@@ -43,7 +44,8 @@ const COPY = {
       type: "le fichier n'est pas une image JPG, PNG ou WebP", size: "le fichier dépasse 3,5 Mo",
       unknown: "ce champ n'existe pas sur la page", nothing: "choisissez une image ou écrivez une description",
     } as Record<string, string>,
-    note: "Les mentions légales, la protection des données et les articles de blog ne se modifient pas ici.",
+    note: "Les mentions légales et la protection des données ne se modifient pas ici. Les articles de blog sont sous Articles de blog ci-dessous.",
+    blog: "Articles de blog",
     theme: "Style du site", themeLead: "Un style pour toutes les pages de ce site. Une modification est en ligne en une minute environ.",
     standard: "Revenir au style standard", current: "Actuel",
   },
@@ -94,6 +96,7 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
         </p>
       ) : null}
       <p className="muted small">{copy.note}</p>
+      <p><a href="/site/blog">{copy.blog}</a></p>
       <p className="muted small">{copy.translateHint}</p>
 
       <h2>{copy.theme}</h2>

@@ -17,6 +17,7 @@ export type BlogRow = {
   categoryEn: string | null;
   categoryFr: string | null;
   videoUrl: string | null;
+  serviceSlug: string | null;
 };
 
 export function pickLang(value: string | undefined): "en" | "fr" {
@@ -52,6 +53,7 @@ function mapRow(row: Record<string, unknown>, withBody: boolean): BlogRow {
     categoryEn: row.category_en ? String(row.category_en) : null,
     categoryFr: row.category_fr ? String(row.category_fr) : null,
     videoUrl: typeof row.video_url === "string" && row.video_url.startsWith("https://") ? row.video_url : null,
+    serviceSlug: row.service_slug ? String(row.service_slug) : null,
   };
 }
 
@@ -74,7 +76,7 @@ export async function postsBySlug(slug: string): Promise<BlogRow[]> {
   const rows = await db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.body_html, p.cover_image_url, p.published_at,
       p.seo_title, p.seo_description, p.author_name, p.author_url, p.author_role,
       c.name_en as category_en, c.name_fr as category_fr,
-      r.video_url
+      r.video_url, p.service_slug
     from blog_posts p
     left join blog_categories c on c.id = p.category_id
     left join lateral (
