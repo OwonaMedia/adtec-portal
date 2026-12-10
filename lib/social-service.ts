@@ -103,7 +103,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       const blogAuthor = nextAuthor(cfg.authors, (lastBlog[0]?.author_name as string | undefined) ?? null);
       const blogIds: Partial<Record<SocialLang, string>> = {};
       const publishedReels: {
-        id: string; lang: SocialLang; title: string; slug: string; excerpt: string;
+        id: string; lang: SocialLang; title: string; slug: string; excerpt: string; bodyText?: string;
         authorName: string; authorUrl: string | null; authorRole: string | null;
       }[] = [];
       const hosts = hostsFromSite(brand.siteUrl);
@@ -133,6 +133,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
             title: post.title,
             slug,
             excerpt: post.excerpt,
+            bodyText: bodyMd,
             authorName: blogAuthor.name,
             authorUrl: blogAuthor.url,
             authorRole: blogAuthor.role,
@@ -338,6 +339,7 @@ export async function republishBlog(id: string, env: NodeJS.ProcessEnv = process
       title: String(rows[0].title),
       slug: String(rows[0].slug),
       excerpt: String(rows[0].excerpt ?? ""),
+      bodyText: String(rows[0].body_md ?? ""),
       authorName: String(rows[0].author_name),
       authorUrl: (rows[0].author_url as string | null) ?? null,
       authorRole: (rows[0].author_role as string | null) ?? null,

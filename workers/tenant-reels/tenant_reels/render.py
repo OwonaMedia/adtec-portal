@@ -12,6 +12,8 @@ W, H, FPS, XFADE = 1080, 1920, 30, 0.4
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 LABEL_SECONDS = 3.0
 HOOK_SECONDS = 4.2   # as in the NDASI/OM reels: hook lower third (bottom edge at 62 % height) for the first 4.2 s
+LABEL_PLATE = (60, 210, 960, 270)   # x, y, w, h der Platte hinter dem KI-Hinweis (Label bei y=250)
+LABEL_PLATE_OPACITY = 0.6
 COVER_T = 1.5        # cover = first scene with hook + AI notice, like the NDASI/OM reel frames
 VID = {".mp4", ".mov", ".webm"}
 
@@ -76,10 +78,15 @@ def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bo
            f"x=(w-text_w)/2:y=250:enable='lt(t,{LABEL_SECONDS})+gt(t,{total - LABEL_SECONDS:.3f})'")
     hook = (f"drawtext=fontfile={FONT}:textfile={textfiles['hook']}:fontsize=52:fontcolor=white:borderw=3:bordercolor=black@0.75:"
             f"line_spacing=8:x=max(65\\,(w-text_w)/2):y=h*0.62-text_h:enable='lt(t,{HOOK_SECONDS})'")
+    # Firmin 10.12.2026 14:10: halbdunkle Platte hinter dem KI-Hinweis (nur solange der Hinweis sichtbar ist),
+    # damit er auf kontrastreichen Pexels-Hintergruenden lesbar ist und die LABEL_GUARD-OCR ihn erkennt.
+    plate = (f"drawbox=x={LABEL_PLATE[0]}:y={LABEL_PLATE[1]}:w={LABEL_PLATE[2]}:h={LABEL_PLATE[3]}:"
+             f"color=black@{LABEL_PLATE_OPACITY}:t=fill:"
+             f"enable='lt(t,{LABEL_SECONDS})+gt(t,{total - LABEL_SECONDS:.3f})'")
     end = (f"drawtext=fontfile={FONT}:textfile={textfiles['end']}:fontsize=48:fontcolor=white:{box}:line_spacing=10:"
            f"x=(w-text_w)/2:y=h*0.55:enable='gt(t,{total - LABEL_SECONDS:.3f})'")
     fo = f"fade=t=in:st=0:d=0.12,fade=t=out:st={total - 1.0:.3f}:d=1.0"
-    parts.append(f"[{cur}]{hook},{lab},{end},{fo}[vout]")
+    parts.append(f"[{cur}]{hook},{plate},{lab},{end},{fo}[vout]")
     return ";".join(parts)
 
 

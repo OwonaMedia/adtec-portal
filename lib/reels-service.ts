@@ -22,6 +22,7 @@ export type ReelSource = {
   title: string;
   slug: string;
   excerpt?: string;
+  bodyText?: string;
   authorName: string;
   authorUrl: string | null;
   authorRole: string | null;
@@ -87,6 +88,7 @@ export async function attachReels(sql: Sql, env: NodeJS.ProcessEnv, posts: ReelS
       cta: cfg.cta[lang],
       notices: cfg.notices[lang],
       articleText: post.excerpt ?? "",
+      bodyText: post.bodyText ?? "",
       imageContext: social.imageContext,
     });
     const slot = composed.status === "planned" ? nextSlot(cursor, cfg.postingSlots, cfg.timezone) : null;

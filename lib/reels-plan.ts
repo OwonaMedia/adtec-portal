@@ -17,15 +17,70 @@ export type ReelScenePlan = {
   scenes: ReelScene[];
 };
 
-export function spokenLine(hook: string, brandClose: string): string {
+export const SCRIPT_MAX_CHARS = 600; // DB-Grenze (Migration 0028); der Worker kürzt für die Sprechdauer selbst.
+
+const SENTENCE_END = /(?<=[.!?…])\s+/;
+const CLAUSE_END = /(?<=[,;:])\s+/;
+const AI_FOOTER = /^(written by ai|r[ée]dig[ée] par une ia)\b/i;
+
+function plainText(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/[*_`>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function sentencesOf(text: string): string[] {
+  return plainText(text).split(SENTENCE_END).map((part) => part.trim()).filter(Boolean);
+}
+
+function clausesOf(sentence: string): string[] {
+  return sentence.split(CLAUSE_END).map((part) => part.trim()).filter(Boolean);
+}
+
+function endSentence(text: string): string {
+  const t = text.replace(/[\s,;:]+$/, "");
+  return /[.!?…]$/.test(t) ? t : `${t}.`;
+}
+
+function normSentence(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+// Gesprochener Text: Titel, Auszug, weitere Sätze aus dem Artikeltext, am Ende der Markenschluss.
+// Gefüllt bis maxChars an Satz- bzw. Teilsatzgrenzen (Firmin 10.12.2026: Sprache ca. 50 % des Videos).
+export function spokenLine(hook: string, brandClose: string, body = "", maxChars = SCRIPT_MAX_CHARS): string {
   const tail = brandClose.replace(/\s+/g, " ").trim();
-  const head = hook.replace(/\s+/g, " ").trim();
-  const joiner = /[.!?…]$/.test(head) ? " " : ". ";
-  const line = `${head}${joiner}${tail}`.trim();
-  if (line.length <= 160) return line;
-  const room = 160 - tail.length - joiner.length - 1;
-  if (room < 8) return (tail || head).slice(0, 160);
-  return `${head.slice(0, room).trimEnd()}…${joiner}${tail}`.trim().slice(0, 160);
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  const total = (extra: string[]) => `${[...kept, ...extra].join(" ")}${tail ? " " : ""}${tail}`.length;
+  for (const part of [endSentence(hook), body]) {
+    for (const sentence of sentencesOf(part)) {
+      if (AI_FOOTER.test(sentence)) continue;
+      const key = normSentence(sentence);
+      if (!key || seen.has(key)) continue;
+      const full = endSentence(sentence);
+      if (total([full]) <= maxChars) {
+        kept.push(full);
+        seen.add(key);
+        continue;
+      }
+      const acc: string[] = [];
+      for (const clause of clausesOf(sentence)) {
+        if (total([endSentence([...acc, clause].join(" "))]) <= maxChars) acc.push(clause);
+        else break;
+      }
+      if (acc.length > 0 && acc.join(" ").length >= 40) {
+        kept.push(endSentence(acc.join(" ")));
+        seen.add(key);
+      }
+    }
+  }
+  return `${kept.join(" ")}${tail ? " " : ""}${tail}`.trim();
 }
 
 export function composeReel(input: {
@@ -51,6 +106,7 @@ export function composeReel(input: {
   cta: string;
   notices: { clone?: string; generic: string };
   articleText?: string;
+  bodyText?: string;
   imageContext?: string;
 }): {
   voiceMode: "clone_salomon" | "generic_tts";
@@ -95,8 +151,8 @@ export function composeReel(input: {
   }
   const article = (input.articleText ?? "").replace(/\s+/g, " ").trim();
   const hook = article ? `${input.title.trim()}. ${article}` : input.title;
-  const script = spokenLine(hook, input.brandClose);
-  if (!script || script.length > 160) reasons.push("script");
+  const script = spokenLine(hook, input.brandClose, input.bodyText ?? "");
+  if (!script || script.length > SCRIPT_MAX_CHARS) reasons.push("script");
   const count = Math.max(1, input.sceneCount);
   const aiCount = mode && input.maxAiStills > 0 ? 1 : 0;
   const target = Math.min(input.durationMax, Math.max(input.durationMin, Math.round((input.durationMin + input.durationMax) / 2)));
