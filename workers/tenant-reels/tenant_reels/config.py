@@ -61,6 +61,9 @@ class Config:
     duck_db: float = 12.0
     voice_over_bed_lu: float = 1.0
     voice_lead_s: float = 0.4
+    voice_fit: bool = True
+    voice_share: float = 0.5
+    voice_pause_max: float = 0.3  # interne Pausen laenger als das werden auf 0.3 s gekuerzt
     allow_synth_music: Optional[bool] = None
     ndasi_python: str = "/opt/ndasi-content/.venv/bin/python"
     ndasi_src: str = "/opt/ndasi-content/python"
@@ -127,6 +130,9 @@ class Config:
             duck_db=float(g("TR_DUCK_DB", "12") or 12),
             voice_over_bed_lu=float(g("TR_VOICE_OVER_BED_LU", "1") or 1),
             voice_lead_s=float(g("TR_VOICE_LEAD_S", "0.4") or 0.4),
+            voice_fit=truthy(e.get("TR_VOICE_FIT"), True),
+            voice_share=float(g("TR_VOICE_SHARE", "0.5") or 0.5),
+            voice_pause_max=float(g("TR_VOICE_PAUSE_MAX", "0.3") or 0),
             allow_synth_music=(truthy(e.get("TR_ALLOW_SYNTH_MUSIC")) if g("TR_ALLOW_SYNTH_MUSIC") else None),
             ndasi_python=g("TR_NDASI_PYTHON", "/opt/ndasi-content/.venv/bin/python"),
             ndasi_src=g("TR_NDASI_SRC", "/opt/ndasi-content/python"),

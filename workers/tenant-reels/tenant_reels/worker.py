@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import media, music, publish as pub, render, voices
+from . import media, music, publish as pub, render, speech_fit, voices
 from .config import Config
 from .portal_client import PortalClient, PortalError
 from .quiet import in_quiet_window
@@ -33,12 +33,35 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
     decision = decide_voice(author, lang)   # the job can never pick the mode itself
     result: Dict[str, Any] = {"id": job.get("id"), "tenant": cfg.tenant_id, "status": "failed", "error": None,
                               "voice_mode": decision.mode, "voice_reason": decision.reason, **platform_flags()}
+    voice_fit = None
     try:
         total = int(job.get("seconds") or cfg.reel_seconds)
         total = max(30, min(45, total))
         scenes, mrep = media.pick_scenes(job, cfg, wd / "scenes")
         script = str(job.get("script") or job.get("hook") or job.get("title") or "")
-        wav, vstatus = voices.synthesize(cfg, decision, author, script, wd / "voice.wav")
+        if cfg.voice_fit:
+            voice_fit = speech_fit.fit_script(
+                script, lambda text, dest: voices.synthesize(cfg, decision, author, text, dest), wd,
+                video_seconds=float(total), target_share=cfg.voice_share, tails=speech_fit.DEFAULT_TAILS,
+                duration_of=render.audio_duration)
+            script = voice_fit["text"]
+            wav, vstatus = voice_fit["wav"], voice_fit["status"]
+            if wav and Path(wav) != wd / "voice.wav":
+                shutil.copy2(wav, wd / "voice.wav")
+                wav = wd / "voice.wav"
+        else:
+            wav, vstatus = voices.synthesize(cfg, decision, author, script, wd / "voice.wav")
+        pause_info = None
+        if wav and cfg.voice_fit and cfg.voice_pause_max > 0:
+            before = render.audio_duration(wav)
+            if before > 0.55 * total:
+                compact = wd / "voice_compact.wav"
+                if speech_fit.compress_pauses(Path(wav), compact, max_pause=cfg.voice_pause_max):
+                    after = render.audio_duration(compact)
+                    if 0 < after < before:
+                        shutil.copy2(compact, wd / "voice.wav")
+                        wav = wd / "voice.wav"
+                        pause_info = {"before": round(before, 2), "after": round(after, 2), "max_pause": cfg.voice_pause_max}
         if wav:
             vd = render.audio_duration(wav)
             if vd > 43.5:
@@ -94,6 +117,16 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
             "scenes": mrep, "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})
+        if voice_fit is not None:
+            result["voice_fit"] = {"share": round(voice_fit["share"], 3), "speech_seconds": round(voice_fit["duration"], 2),
+                                   "video_seconds": float(total), "script_chars": len(script),
+                                   "candidates": voice_fit.get("candidates"), "attempts": voice_fit["attempts"]}
+            if wav:
+                final = render.audio_duration(wav)
+                result["voice_fit"]["speech_seconds_final"] = round(final, 2)
+                result["voice_fit"]["share_final"] = round(final / float(total), 3)
+            if pause_info:
+                result["voice_fit"]["pause_compression"] = pause_info
         if not cfg.test_mode:
             pr = pub.publish(cfg, out, caps["default"], public_url, str(job.get("title") or ""), captions=caps)
             result["platform_ids"] = pr.get("platform_ids", {})
