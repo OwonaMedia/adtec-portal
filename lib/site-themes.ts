@@ -9,6 +9,8 @@
 // Gewichten, nicht aus neuen Schriften.
 // Kontrast: Sekundärtext auf dunklem Grund ist #A1A1AA bzw. #D9DAE2 und
 // nicht kleiner als 14px (Basis-CSS: .service-card p, .project-card p: 14px).
+// Blog: Die :root-Zeile am Ende jedes Stils (--bg/--card/--accent) färbt den
+// Blog (globals.css); das Layout unter app/blog lädt dasselbe Theme-CSS.
 
 export const THEME_IDS = ["classic", "nordic", "midnight", "terracotta", "bold", "mono"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -91,7 +93,8 @@ input,textarea{border:1px solid #D1D5DB;background:#fff}
 .post-nav a:hover{border-color:var(--gold)}
 .post-nav small{color:var(--gold)}
 .faq-item{background:#fff;border-color:var(--line)}
-@media(max-width:700px){.has-menu .nav{background:#fff}.nav a[aria-current=page]{color:var(--gold)}}`,
+@media(max-width:700px){.has-menu .nav{background:#fff}.nav a[aria-current=page]{color:var(--gold)}}
+:root{--bg:#F7F7F5;--card:#fff;--accent:#2563EB;--accent-ink:#fff}`,
   },
   {
     id: "midnight",
@@ -156,7 +159,8 @@ input,textarea{border:1px solid #3F3F46;background:#0E0E10;color:#F5F5F4}
 .faq-item summary{color:#F5F5F4}
 .disclaimer{color:#A1A1AA}
 .form-note{color:#A1A1AA}
-@media(max-width:700px){.has-menu .nav{background:#1A1A1C;box-shadow:0 10px 20px rgba(0,0,0,.5)}.nav a[aria-current=page]{color:var(--gold)}}`,
+@media(max-width:700px){.has-menu .nav{background:#1A1A1C;box-shadow:0 10px 20px rgba(0,0,0,.5)}.nav a[aria-current=page]{color:var(--gold)}}
+:root{--bg:#0E0E10;--card:#1A1A1C;--accent:#C9A96A;--accent-ink:#0E0E10}`,
   },
   {
     id: "terracotta",
@@ -214,7 +218,8 @@ input,textarea{border:1px solid #D8D2C8;background:#fff}
 .faq-item{background:#fff;border-color:var(--line);border-radius:0}
 .nav a.nav-login{border-radius:0}
 h1,h2,h3{letter-spacing:-.02em}
-@media(max-width:700px){.has-menu .nav{background:#fff}.nav a[aria-current=page]{color:var(--gold)}}`,
+@media(max-width:700px){.has-menu .nav{background:#fff}.nav a[aria-current=page]{color:var(--gold)}}
+:root{--bg:#F9F8F6;--card:#fff;--accent:#B05D51;--accent-ink:#fff}`,
   },
   {
     id: "bold",
@@ -281,7 +286,8 @@ input,textarea{border:1px solid #3A3A3A;background:#000;color:#fff}
 .nav a.nav-login{border-radius:0}
 .disclaimer{color:#A1A1AA}
 .form-note{color:#A1A1AA}
-@media(max-width:700px){.has-menu .nav{background:#161616;box-shadow:0 10px 20px rgba(0,0,0,.5)}.nav a[aria-current=page]{color:var(--gold)}}`,
+@media(max-width:700px){.has-menu .nav{background:#161616;box-shadow:0 10px 20px rgba(0,0,0,.5)}.nav a[aria-current=page]{color:var(--gold)}}
+:root{--bg:#000;--card:#161616;--accent:#FF4F00;--accent-ink:#fff}`,
   },
   {
     id: "mono",
@@ -337,7 +343,8 @@ input,textarea{border:1px solid #D4D4D4;background:#fff}
 .post-nav a:hover{border-color:#111}
 .post-nav small{color:#555}
 .faq-item{background:#fff;border-color:var(--line)}
-@media(max-width:700px){.has-menu .nav{background:#fff}.nav a[aria-current=page]{color:#111}}`,
+@media(max-width:700px){.has-menu .nav{background:#fff}.nav a[aria-current=page]{color:#111}}
+:root{--bg:#fff;--card:#fff;--accent:#111;--accent-ink:#fff}`,
   },
 ];
 

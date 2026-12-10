@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import BlogChrome, { AuthorLine } from "@/components/BlogChrome";
 import { articleJsonLd, jsonLdScript } from "@/lib/blog-meta";
+import { insertServiceCard, serviceBySlug, servicesOf } from "@/lib/blog-admin";
 import { choosePost, pickLang, postsBySlug, type BlogRow } from "@/lib/blog-read";
 import { safeHtml } from "@/lib/markdown";
 import { tenant } from "@/lib/tenant";
@@ -68,6 +69,9 @@ export default async function BlogArticle({
   const when = post.publishedAt
     ? new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "long", timeZone: "Europe/Berlin" }).format(new Date(post.publishedAt))
     : "";
+  // Passendes Angebot zwischen den Absätzen, wenn der Owner eines gewählt hat.
+  const service = serviceBySlug(servicesOf(), post.serviceSlug);
+  const body = insertServiceCard(post.bodyHtml, service, lang);
   return (
     <BlogChrome lang={lang} slug={slug}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonFor(post, brand.siteUrl, brand.legalName) }} />
@@ -80,7 +84,7 @@ export default async function BlogArticle({
       {post.videoUrl ? <p><video className="cover" controls preload="metadata" src={post.videoUrl} /></p> : null}
       {post.coverImageUrl ? <p><img className="cover" src={post.coverImageUrl} alt="" /></p> : null}
       {post.excerpt ? <p><strong>{post.excerpt}</strong></p> : null}
-      <div className="prose" dangerouslySetInnerHTML={{ __html: safeHtml(post.bodyHtml) }} />
+      <div className="prose" dangerouslySetInnerHTML={{ __html: safeHtml(body) }} />
     </BlogChrome>
   );
 }
