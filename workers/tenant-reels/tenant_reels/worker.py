@@ -84,7 +84,7 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             audio = mixed
         else:
             audio = mus
-        credit = voices.credit_line(vstatus, cfg.piper_model_fr if not decision.is_clone else "")
+        credit = voices.credit_line(vstatus, cfg.piper_model_fr)
         caps = voices.credited_captions(job, credit)
         kind = label_kind(decision, voice_used=bool(wav))
         label = label_text(kind, lang)
@@ -229,8 +229,6 @@ def run_once(cfg: Config, client: Optional[PortalClient] = None, now=None) -> Di
         res = {"id": job["id"], "status": "failed", "error": "LEASE_EXPIRED before render start"}
     else:
         cfg_run = dataclasses.replace(cfg, test_mode=not effective_live)   # never post unless portal=live AND local live
-        if rem is not None:
-            cfg_run.clone_timeout = int(max(60, min(cfg.clone_timeout, rem - 600)))   # leave time for render + upload
         res = process_job(job, cfg_run, public_copy=effective_live or cfg.report_in_test_mode)
         rem = lease_remaining(job)
         if res.get("status") in ("rendered", "posted", "test_rendered") and rem is not None and rem < 0:
