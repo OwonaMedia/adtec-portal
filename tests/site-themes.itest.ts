@@ -21,9 +21,9 @@ function withDb(value: string, name: string): string {
 
 test("Stil-Wahl: speichern, lesen, ungueltig faellt auf Klassisch zurueck", { skip: skip && "nur lokale Postgres" }, async () => {
   const name = "portal_theme";
-  const admin = postgres(url, { max: 1 });
+  const admin = postgres(url, { max: 1, connect_timeout: 10 });
   const dbUrl = withDb(url, name);
-  const sql = postgres(dbUrl, { max: 1 });
+  const sql = postgres(dbUrl, { max: 1, connect_timeout: 10 });
   try {
     await admin.unsafe(`drop database if exists ${name}`);
     await admin.unsafe(`create database ${name}`);
@@ -47,6 +47,12 @@ test("Stil-Wahl: speichern, lesen, ungueltig faellt auf Klassisch zurueck", { sk
     await sql`delete from site_settings where key = 'theme'`;
     assert.equal(await loadTheme(), "classic", "nach Loeschen gilt wieder Klassisch");
   } finally {
+    // Der lib/db-Pool (loadTheme) muss VOR dem DROP DATABASE geschlossen werden:
+    // Er hält sonst eine Verbindung in die Wegwerf-DB und das Drop schlägt fehl.
+    // Ohne closeDb() hält der Pool die Node-Event-Loop am Leben und node --test
+    // beendet den Prozess nie (CI-Hänger seit PR #15).
+    const { closeDb } = await import("../lib/db");
+    await closeDb();
     await sql.end();
     await admin.unsafe(`drop database if exists ${name}`);
     await admin.end();

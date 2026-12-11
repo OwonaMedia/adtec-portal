@@ -65,14 +65,13 @@ class Config:
     voice_share: float = 0.5
     voice_pause_max: float = 0.3  # interne Pausen laenger als das werden auf 0.3 s gekuerzt
     allow_synth_music: Optional[bool] = None
-    ndasi_python: str = "/opt/ndasi-content/.venv/bin/python"
-    ndasi_src: str = "/opt/ndasi-content/python"
     generic_engine: str = "auto"  # auto | kokoro | piper | none
+    kokoro_script: str = "/opt/ndasi-content/python/ndasi_content/kokoro_voice.py"  # NDASI Kokoro-Wrapper (generisch, kein Klon)
     kokoro_python: str = "/opt/kokoro-venv/bin/python"
     kokoro_model: str = "/opt/kokoro/kokoro-v1.0.onnx"
     kokoro_voices: str = "/opt/kokoro/voices-v1.0.bin"
     kokoro_voice_fr: str = "ff_siwis"
-    kokoro_voice_en: str = ""  # empty = Kokoro is not used for EN (voice licence not cleared)
+    kokoro_voice_en: str = "am_michael"  # NDASI-Stand (männlich, Apache 2.0, Lizenz geprüft NDASI PR #29, 10.12.2026)
     piper_model_en: str = ""
     piper_model_fr: str = ""
     piper_bin: str = "piper"
@@ -85,7 +84,6 @@ class Config:
     yt_token_file: str = ""
     cooldown_hours: float = 11.0
     http_timeout: int = 30
-    clone_timeout: int = 900
 
     @property
     def synth_music_ok(self) -> bool:
@@ -134,9 +132,8 @@ class Config:
             voice_share=float(g("TR_VOICE_SHARE", "0.5") or 0.5),
             voice_pause_max=float(g("TR_VOICE_PAUSE_MAX", "0.3") or 0),
             allow_synth_music=(truthy(e.get("TR_ALLOW_SYNTH_MUSIC")) if g("TR_ALLOW_SYNTH_MUSIC") else None),
-            ndasi_python=g("TR_NDASI_PYTHON", "/opt/ndasi-content/.venv/bin/python"),
-            ndasi_src=g("TR_NDASI_SRC", "/opt/ndasi-content/python"),
             generic_engine=g("TR_GENERIC_VOICE_ENGINE", "auto").lower(),
+            kokoro_script=g("TR_KOKORO_SCRIPT", "/opt/ndasi-content/python/ndasi_content/kokoro_voice.py"),
             kokoro_python=g("TR_KOKORO_PYTHON", "/opt/kokoro-venv/bin/python"),
             kokoro_model=g("TR_KOKORO_MODEL", "/opt/kokoro/kokoro-v1.0.onnx"),
             kokoro_voices=g("TR_KOKORO_VOICES", "/opt/kokoro/voices-v1.0.bin"),
@@ -154,6 +151,5 @@ class Config:
             yt_token_file=g("YT_TOKEN_FILE"),
             cooldown_hours=float(g("TR_COOLDOWN_HOURS", "11")),
             http_timeout=int(g("TR_HTTP_TIMEOUT", "30")),
-            clone_timeout=int(g("TR_CLONE_TIMEOUT", "900")),
         )
         return c
