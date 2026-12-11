@@ -21,9 +21,9 @@ function withDb(value: string, name: string): string {
 
 test("Blog-CMS: anlegen, veroeffentlichen, archivieren, wiederherstellen", { skip: skip && "nur lokale Postgres" }, async () => {
   const name = "portal_blog";
-  const admin = postgres(url, { max: 1 });
+  const admin = postgres(url, { max: 1, connect_timeout: 10 });
   const dbUrl = withDb(url, name);
-  const sql = postgres(dbUrl, { max: 1 });
+  const sql = postgres(dbUrl, { max: 1, connect_timeout: 10 });
   try {
     await admin.unsafe(`drop database if exists ${name}`);
     await admin.unsafe(`create database ${name}`);
@@ -74,6 +74,11 @@ test("Blog-CMS: anlegen, veroeffentlichen, archivieren, wiederherstellen", { ski
     assert.equal(rows[0].status, "published");
     assert.equal(await setBlogStatus("test-post", "published"), 0, "zweiter Wechsel ändert nichts");
   } finally {
+    // Der lib/db-Pool (lib/blog-admin) muss geschlossen werden, sonst hält er
+    // die Node-Event-Loop am Leben und node --test beendet den Prozess nie
+    // (CI-Hänger seit PR #15, derselbe Leak wie in site-themes).
+    const { closeDb } = await import("../lib/db");
+    await closeDb();
     await sql.end();
     await admin.end();
   }
