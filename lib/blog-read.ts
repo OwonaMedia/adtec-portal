@@ -1,4 +1,4 @@
-import { db } from "./db";
+import { db, withDbRetry } from "./db";
 
 export type BlogRow = {
   id: string;
@@ -59,7 +59,9 @@ function mapRow(row: Record<string, unknown>, withBody: boolean): BlogRow {
 
 export async function listPublished(): Promise<BlogRow[]> {
   if (!hasDatabase()) return [];
-  const rows = await db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.cover_image_url, p.published_at,
+  // Ein kurzer Verbindungsfehler (z. B. CONNECT_TIMEOUT) bekommt genau einen
+  // zweiten Versuch, bevor /blog die Fehlermeldung zeigt.
+  const rows = await withDbRetry(() => db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.cover_image_url, p.published_at,
       p.seo_title, p.seo_description, p.author_name, p.author_url, p.author_role,
       c.name_en as category_en, c.name_fr as category_fr,
       null::text as video_url
@@ -67,7 +69,7 @@ export async function listPublished(): Promise<BlogRow[]> {
     left join blog_categories c on c.id = p.category_id
     where p.status = 'published'
     order by p.published_at desc nulls last
-    limit 60`;
+    limit 60`);
   return rows.map((row) => mapRow(row, false));
 }
 
@@ -104,4 +106,3 @@ export function formatPostDate(iso: string | null, lang: "en" | "fr"): string {
     timeZone: "Europe/Berlin",
   }).format(date);
 }
-
