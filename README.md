@@ -17,7 +17,7 @@ Die Matrix steht in `lib/roles.ts`. Rechte werden auf dem Server geprüft. Neue 
 
 1. Postgres des Mandanten bereitstellen. `DATABASE_URL` mit `sslmode=require`.
 2. Umgebungsvariablen im Vercel-Projekt dieses Mandanten setzen (siehe `.env.example`). Keine Geheimnisse ins Repo.
-3. `TENANT_ID=<id> npm run build`. Beim Build läuft `scripts/migrate.mjs`, wenn die Umgebung das erlaubt.
+3. `TENANT_ID=<id> npm run build`. Beim Build läuft `scripts/migrate.mjs`, wenn die Umgebung das erlaubt. Der Release-Ablauf (Ringe, Migration als eigener Schritt per `npm run release:migrate`) steht in `docs/ops/release-prozess.md`.
 4. Cron erst nach Freigabe, Beispiel `docs/CRON-CONTABO.md`. Keine Vercel-Crons.
 
 Lokal: `npm install`, `.env.local` anlegen, `TENANT_ID=adtec npm run dev`, Tests mit `TENANT_ID=adtec npm test`.
