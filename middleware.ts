@@ -5,12 +5,52 @@ import { NextResponse, type NextRequest } from "next/server";
 // die Gueltigkeit (DB) prueft jede Seite/Route/Aktion selbst (currentUser / requireUser).
 const PUBLIC = [/^\/login\/?$/, /^\/invite\/[^/]+\/?$/, /^\/reset\/[^/]+\/?$/];
 
+// CSP nur fuer den Blog: Next.js braucht Inline-Skripte fuer Hydration und
+// den RSC-Strom (self.__next_f.push, $RC). Der statische CSP-Header aus
+// next.config.mjs (publicSite, script-src 'self') blockiert sie, die Seite
+// bleibt beim Lade-Skeleton stehen (hell = weiss, dunkel = schwarz).
+// Darum bekommt /blog eine Nonce-CSP aus der Middleware (Next.js-Doku,
+// "Content Security Policy"): eine frische Nonce pro Request, als x-nonce
+// auf dem Request (Next.js schreibt sie in die Skripte, die es rendert)
+// und als script-src-Nonce auf der Response. KEIN 'unsafe-inline'.
+// Zwei CSP-Header werden vom Browser beide durchgesetzt (Schnittmenge) –
+// darum steht in next.config.mjs fuer /blog kein statischer CSP-Header mehr.
+function buildBlogCsp(nonce: string): string {
+  // style-src bleibt 'unsafe-inline' wie bisher: layout.tsx und AppEnhance
+  // rendern Inline-<style> (Accent-Variablen, Fortschrittsbalken); nur
+  // script-src war der Fehler. Alle anderen Freigaben = publicSite.
+  // 'unsafe-eval' nur in Development: React nutzt dort eval fuer bessere
+  // Fehler-Stacks; in Production ist es nicht noetig (Next.js-Doku).
+  const evalPart = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${evalPart}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https://images.unsplash.com",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname === "/blog" || pathname.startsWith("/blog/")) {
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set("x-public-lang", req.nextUrl.searchParams.get("lang") === "fr" ? "fr" : "en");
-    return NextResponse.next({ request: { headers: requestHeaders } });
+    // Prefetch-Anfragen (next/link) bekommen keinen Nonce: Die Antwort ist
+    // ein RSC-Payload, kein Dokument; die CSP wuerde dort verworfen.
+    if (req.headers.get("next-router-prefetch") === "1") {
+      return NextResponse.next({ request: { headers: requestHeaders } });
+    }
+    const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+    requestHeaders.set("x-nonce", nonce);
+    const response = NextResponse.next({ request: { headers: requestHeaders } });
+    response.headers.set("Content-Security-Policy", buildBlogCsp(nonce));
+    return response;
   }
   if (PUBLIC.some((r) => r.test(pathname))) return NextResponse.next();
   if (req.cookies.get("lw_session")?.value) return NextResponse.next();
