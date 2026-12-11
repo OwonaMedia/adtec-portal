@@ -19,7 +19,7 @@ export type ReelsConfig = {
   hashtags: string[];
   stockQueries: string[];
   overlays: { en: string[]; fr: string[] };
-  notices: { en: { clone: string; generic: string }; fr: { generic: string } };
+  notices: { en: { generic: string }; fr: { generic: string } };
   aiNoticeReview: string;
 };
 
@@ -111,10 +111,8 @@ export function loadReelsConfig(id: string, cwd = process.cwd()): ReelsConfig {
   const en = notice.en;
   const fr = notice.fr;
   if (!en || typeof en !== "object" || !fr || typeof fr !== "object") fail(path, "aiNotice");
-  if ("clone" in (fr as Record<string, unknown>)) fail(path, "Französisch hat keinen Stimmklon");
   const notices = {
     en: {
-      clone: text((en as Record<string, unknown>).clone, path, "aiNotice.en.clone", 8, 160),
       generic: text((en as Record<string, unknown>).generic, path, "aiNotice.en.generic", 8, 160),
     },
     fr: { generic: text((fr as Record<string, unknown>).generic, path, "aiNotice.fr.generic", 8, 160) },

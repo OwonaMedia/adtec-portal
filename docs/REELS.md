@@ -14,9 +14,11 @@ Dieselbe Variable `CRON_SECRET` wie bei `/api/jobs/deliver` schützt die Schnitt
 
 ## Stimme
 
-`voice_mode` ist `clone_salomon` nur, wenn der Autor genau `Salomon Owona` ist und die Sprache `en` ist. Jede französische Zeile und jeder andere Autor, auch der Geschäftsführer aus dem Impressum, ist `generic_tts`. Es gibt keinen Klon von Etuge Lovert und keinen von Ronald Akwo Ghong. Die Datenbank lehnt einen verbotenen Klon ab. Die französische Konfiguration hat keinen Klon-Hinweis.
+Es gibt keinen Stimmklon mehr. `voice_mode` ist immer `generic_tts`, für jeden Autor und jede Sprache. Der alte Modus `clone_salomon` ist am 11.12.2026 entfernt: Der Worker hat den Klon nie gesprochen – er hat NDASIs `synthesize_voice` aufgerufen, das nur generische KI-Stimmen spricht –, aber Caption und eingebrannter Hinweis haben trotzdem „Voice clone of Salomon Owona" behauptet (Beleg: ADTEC-Reel 11.12.2026, Tonspur Kokoro `af_heart`, Label „clone"). Alte Zeilen mit `voice_mode` `clone_salomon` lehnt der Worker beim Abholen ab, statt sie mit falschem Label zu rendern. Die Datenbank lässt `clone_salomon` weiterhin nur für Salomon Owona auf Englisch zu (Migration 0022); neue Zeilen bekommen den Wert nicht mehr.
 
-Der gesprochene Satz kommt aus dem Artikeltitel und dem Auszug, plus dem Markenschluss aus `reels.json`, höchstens 160 Zeichen. Der Hinweis im Text ist Pflicht. Der Eigentümer hat den Wortlaut am 2026-12-03 freigegeben (`aiNoticeReview`: `approved 2026-12-03`). Der Wortlaut selbst bleibt: auf Englisch der Klon-Hinweis nur für Salomon Owona, sonst eine generierte Stimme, in beiden Sprachen der Hinweis auf KI-Bilder. Die Stimmenregel bleibt: `clone_salomon` nur für Salomon Owona auf Englisch, sonst `generic_tts`.
+Die Stimmen sind der NDASI-Stand (männlich): Englisch Kokoro `am_michael` (Apache 2.0), Französisch Piper `fr_FR-upmc-medium`, Sprecher `pierre` (CC BY-SA 4.0, Namensnennung nötig). Der Worker wählt die Stimme aus der tatsächlich laufenden Engine – Englisch Kokoro zuerst, Französisch Piper zuerst – und hängt den genauen Nachweis (Stimme + Lizenz) zur Laufzeit an die Captions an, wenn die Stimme wirklich gesprochen hat. Der Hinweis im Portaltext nennt nur die generische KI-Stimme und ist damit immer wahr, egal welche Engine gesprochen hat.
+
+Der gesprochene Satz kommt aus dem Artikeltitel und dem Auszug, plus dem Markenschluss aus `reels.json`, höchstens 160 Zeichen. Der Hinweis im Text ist Pflicht. Der Eigentümer hat den Wortlaut am 2026-12-03 freigegeben (`aiNoticeReview`: `approved 2026-12-03`). Der Wortlaut selbst bleibt: in beiden Sprachen eine generierte Stimme, dazu der Hinweis auf KI-Bilder.
 
 ## Tor
 
