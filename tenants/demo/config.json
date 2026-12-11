@@ -1,1 +1,66 @@
-{"bot":{"messengerUsernameEnv":"MESSENGER_PAGE_USERNAME","telegramUsername":""},"colors":{"accent":"#52525b","accentDark":"#a1a1aa","accentInk":"#fff","accentInkDark":"#18181b","manifestBackground":"#fafafa","manifestTheme":"#52525b","themeDark":"#18181b","themeLight":"#52525b"},"customerNoPrefix":"DEMO","domain":"demo.coolify.local","id":"demo","landing":{"iconHref":"favicon.ico","themeColor":"#3f3f46"},"legacyCustomerNoPrefixes":[],"legalEntity":"Demo-Portal (Ring 0, kein echtes Unternehmen)","legalName":"Demo-Portal","manifestSvgIcon":false,"modules":["overview","tasks","permits","budget","risks","diary","documents","team","codes","my"],"name":"Demo-Portal","roleOverrides":{},"siteUrl":"http://demo.coolify.local","texts":{"en":{"acceptIntro":"You are invited to the demo portal with the role","assistantForwarded":"Thank you. Your question was forwarded; the demo team will get back to you.","assistantNoMatch":"I do not have a reliable answer to that. Should I forward your question to a demo staff member? Reply YES or NO. (Your question text will be passed on.)","assistantNoPhone":"No phone number is linked to your account; ask the demo team.","consentChat":"I agree that the demo portal may contact me in the chat app I choose (Telegram or Facebook Messenger) to send my personal code and a notice when it is used. I can withdraw at any time by sending STOP ALL in the chat.","consentPromo":"Optional: I also want to receive offers and promotions from the demo portal in this chat. This has no effect on my project. I can withdraw at any time by sending STOP.","consentWa":"I agree that the demo portal may contact me on WhatsApp at this number to send my verification code and my personal code. I can withdraw at any time by sending STOP ALL.","permitResponsible":"Demo-Portal","roleStaff":"Demo staff"},"fr":{"acceptIntro":"Vous êtes invité(e) sur le portail démo avec le rôle","assistantForwarded":"Merci. Votre question a été transmise ; l'équipe démo vous répondra.","assistantNoMatch":"Je n'ai pas de réponse fiable. Dois-je transmettre votre question à un collaborateur démo ? Répondez OUI ou NON. (Le texte de votre question sera transmis.)","assistantNoPhone":"Aucun numéro n'est lié à votre compte ; contactez l'équipe démo.","consentChat":"J'accepte que le portail démo me contacte dans l'application que je choisis (Telegram ou Facebook Messenger) pour envoyer mon code personnel et un avis lors de son utilisation. Je peux retirer mon accord à tout moment en envoyant STOP TOUT dans la discussion.","consentPromo":"Facultatif : je souhaite aussi recevoir des offres et promotions du portail démo dans cette discussion. Cela n'a aucun effet sur mon projet. Je peux retirer mon accord à tout moment en envoyant STOP.","consentWa":"J'accepte que le portail démo me contacte sur WhatsApp à ce numéro pour envoyer mon code de vérification et mon code personnel. Je peux retirer mon accord à tout moment en envoyant STOP TOUT.","permitResponsible":"Demo-Portal","roleStaff":"Personnel démo"}}}
+{
+  "bot": {
+    "messengerUsernameEnv": "MESSENGER_PAGE_USERNAME",
+    "telegramUsername": "ring0_demo_bot"
+  },
+  "colors": {
+    "accent": "#52525b",
+    "accentDark": "#a1a1aa",
+    "accentInk": "#fff",
+    "accentInkDark": "#18181b",
+    "manifestBackground": "#fafafa",
+    "manifestTheme": "#52525b",
+    "themeDark": "#18181b",
+    "themeLight": "#52525b"
+  },
+  "customerNoPrefix": "DEMO",
+  "domain": "demo.coolify.local",
+  "id": "demo",
+  "landing": {
+    "iconHref": "favicon.ico",
+    "themeColor": "#3f3f46"
+  },
+  "legacyCustomerNoPrefixes": [],
+  "legalEntity": "Demo-Portal (Ring 0, kein echtes Unternehmen)",
+  "legalName": "Demo-Portal",
+  "manifestSvgIcon": false,
+  "modules": [
+    "overview",
+    "tasks",
+    "permits",
+    "budget",
+    "risks",
+    "diary",
+    "documents",
+    "team",
+    "codes",
+    "my"
+  ],
+  "name": "Demo-Portal",
+  "roleOverrides": {},
+  "siteUrl": "http://demo.coolify.local",
+  "texts": {
+    "en": {
+      "acceptIntro": "You are invited to the demo portal with the role",
+      "assistantForwarded": "Thank you. Your question was forwarded; the demo team will get back to you.",
+      "assistantNoMatch": "I do not have a reliable answer to that. Should I forward your question to a demo staff member? Reply YES or NO. (Your question text will be passed on.)",
+      "assistantNoPhone": "No phone number is linked to your account; ask the demo team.",
+      "consentChat": "I agree that the demo portal may contact me in the chat app I choose (Telegram or Facebook Messenger) to send my personal code and a notice when it is used. I can withdraw at any time by sending STOP ALL in the chat.",
+      "consentPromo": "Optional: I also want to receive offers and promotions from the demo portal in this chat. This has no effect on my project. I can withdraw at any time by sending STOP.",
+      "consentWa": "I agree that the demo portal may contact me on WhatsApp at this number to send my verification code and my personal code. I can withdraw at any time by sending STOP ALL.",
+      "permitResponsible": "Demo-Portal",
+      "roleStaff": "Demo staff"
+    },
+    "fr": {
+      "acceptIntro": "Vous êtes invité(e) sur le portail démo avec le rôle",
+      "assistantForwarded": "Merci. Votre question a été transmise ; l'équipe démo vous répondra.",
+      "assistantNoMatch": "Je n'ai pas de réponse fiable. Dois-je transmettre votre question à un collaborateur démo ? Répondez OUI ou NON. (Le texte de votre question sera transmis.)",
+      "assistantNoPhone": "Aucun numéro n'est lié à votre compte ; contactez l'équipe démo.",
+      "consentChat": "J'accepte que le portail démo me contacte dans l'application que je choisis (Telegram ou Facebook Messenger) pour envoyer mon code personnel et un avis lors de son utilisation. Je peux retirer mon accord à tout moment en envoyant STOP TOUT dans la discussion.",
+      "consentPromo": "Facultatif : je souhaite aussi recevoir des offres et promotions du portail démo dans cette discussion. Cela n'a aucun effet sur mon projet. Je peux retirer mon accord à tout moment en envoyant STOP.",
+      "consentWa": "J'accepte que le portail démo me contacte sur WhatsApp à ce numéro pour envoyer mon code de vérification et mon code personnel. Je peux retirer mon accord à tout moment en envoyant STOP TOUT.",
+      "permitResponsible": "Demo-Portal",
+      "roleStaff": "Personnel démo"
+    }
+  }
+}
