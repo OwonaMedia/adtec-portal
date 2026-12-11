@@ -147,6 +147,17 @@ export function applyOverrides(html: string, overrides: Override[]): string {
 
 export type TextCheck = { ok: true; value: string } | { ok: false; code: "empty" | "long" | "chars" };
 
+// Sprache umschalten ohne JavaScript: Nimmt für fr den Text aus data-fr
+// (derselbe Mechanismus wie im statischen Skript, nur serverseitig).
+// Für en kommt das Original unverändert zurück.
+export function applyLanguage(html: string, lang: "en" | "fr"): string {
+  if (lang !== "fr") return html;
+  return html.replace(TEXT_RE, (whole, tag: string, before: string, fr: string, after: string, en: string) => {
+    if (!en.trim() || !fr) return whole;
+    return `<${tag}${before}data-fr="${fr}"${after}>${fr}</${tag}>`;
+  });
+}
+
 // Hängt das Theme-CSS hinter das Mandanten-CSS und setzt die theme-color.
 // Klassisch (kein Override) oder ein HTML ohne Mandanten-CSS kommt unverändert zurück.
 export function applyTheme(html: string, theme: ThemeId | SiteTheme): string {
@@ -190,3 +201,43 @@ export function detectImage(b: Uint8Array): "image/jpeg" | "image/png" | "image/
   if (ascii(0, "RIFF") && ascii(8, "WEBP")) return "image/webp";
   return null;
 }
+
+// Kopf- und Fusszeile der Website für den Blog (derselbe Stand wie auf den
+// statischen Seiten). build_blog.py (site_chrome) macht es genauso – Header
+// und Footer werden aus index.html übernommen, damit der Blog immer zur
+// Website passt. Reine Zeichenketten-Funktion, kein Dateizugriff.
+export type SiteChrome = { header: string; footer: string };
+
+export function extractSiteChrome(html: string, lang: "en" | "fr", enUrl: string, frUrl: string): SiteChrome | null {
+  const take = (tag: "header" | "footer"): string | null => {
+    const start = html.indexOf(`<${tag}`);
+    if (start < 0) return null;
+    const end = html.indexOf(`</${tag}>`, start);
+    if (end < 0) return null;
+    return html.slice(start, end + `</${tag}>`.length);
+  };
+  let header = take("header");
+  let footer = take("footer");
+  if (!header || !footer) return null;
+  // Relative Adressen absolut machen (auf /blog hiesse href="index.html"
+  // sonst /blog/index.html). Externe Links bleiben, wie sie sind.
+  const absolutize = (markup: string) =>
+    markup.replace(/((?:href|src)=")(?!https?:|mailto:|#|\/|data:)([^"]*)"/gi, `$1/$2"`);
+  header = absolutize(header);
+  footer = absolutize(footer);
+  // Die aktive Seite ist der Blog, nicht die Startseite.
+  header = header.replace(' aria-current="page"', "");
+  header = header.replace('<a href="/blog"', '<a href="/blog" aria-current="page"');
+  // Sprachumschalter ohne JavaScript: Anker statt Buttons (script.js läuft
+  // auf /blog nicht – CSP-Nonce, kein Inline-Skript).
+  const langDiv = /<div class="language"[^>]*>.*?<\/div>/s.exec(header);
+  if (!langDiv) return null;
+  const link = (url: string, code: "en" | "fr") =>
+    `<a href="${url}" lang="${code}"${lang === code ? ' aria-current="true"' : ""}>${code.toUpperCase()}</a>`;
+  header = header.replace(
+    langDiv[0],
+    `<div class="language" aria-label="Language">${link(enUrl, "en")}<span>/</span>${link(frUrl, "fr")}</div>`,
+  );
+  return { header: applyLanguage(header, lang), footer: applyLanguage(footer, lang) };
+}
+

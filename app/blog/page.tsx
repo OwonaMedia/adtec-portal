@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import BlogChrome, { AuthorLine } from "@/components/BlogChrome";
-import { choosePost, listPublished, pickLang } from "@/lib/blog-read";
+import BlogChrome from "@/components/BlogChrome";
+import { choosePost, formatPostDate, listPublished, pickLang } from "@/lib/blog-read";
 import { tenant } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
@@ -8,9 +8,12 @@ export const dynamic = "force-dynamic";
 const COPY = {
   en: {
     title: "Blog",
+    heroEyebrow: "The blog",
+    heroTitle: "Building and renovation insights.",
+    heroText: "Practical guides for building and renovating a home in Cameroon, published by {legal}.",
     empty: "No published articles yet.",
     read: "Read article",
-    author: "Author",
+    archive: "Earlier articles",
     errorTitle: "The blog is temporarily unavailable.",
     errorText: "The articles could not be loaded. Please try again in a moment.",
     retry: "Try again",
@@ -18,9 +21,12 @@ const COPY = {
   },
   fr: {
     title: "Blog",
+    heroEyebrow: "Le blog",
+    heroTitle: "Conseils de construction et de rénovation.",
+    heroText: "Guides pratiques pour construire et rénover une maison au Cameroun, publiés par {legal}.",
     empty: "Aucun article publié pour le moment.",
     read: "Lire l'article",
-    author: "Auteur",
+    archive: "Articles déjà en ligne",
     errorTitle: "Le blog est temporairement indisponible.",
     errorText: "Les articles n'ont pas pu être chargés. Veuillez réessayer dans un moment.",
     retry: "Réessayer",
@@ -50,6 +56,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function BlogIndex({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   const lang = pickLang((await searchParams).lang);
   const copy = COPY[lang];
+  const brand = tenant();
   let rows: Awaited<ReturnType<typeof listPublished>>;
   try {
     rows = await listPublished();
@@ -61,14 +68,17 @@ export default async function BlogIndex({ searchParams }: { searchParams: Promis
     console.error("blog index: listPublished failed");
     return (
       <BlogChrome lang={lang}>
-        <h1>{copy.title}</h1>
-        <section className="card">
-          <h2 className="error">{copy.errorTitle}</h2>
-          <p>{copy.errorText}</p>
-          <p>
-            <a className="btn" href={`/blog?lang=${lang}`}>{copy.retry}</a>{" "}
-            <a href="/">{copy.home}</a>
-          </p>
+        <section className="section">
+          <div className="container">
+            <div className="card">
+              <h2 className="error">{copy.errorTitle}</h2>
+              <p>{copy.errorText}</p>
+              <p>
+                <a className="btn" href={`/blog?lang=${lang}`}>{copy.retry}</a>{" "}
+                <a href="/">{copy.home}</a>
+              </p>
+            </div>
+          </div>
         </section>
       </BlogChrome>
     );
@@ -81,21 +91,51 @@ export default async function BlogIndex({ searchParams }: { searchParams: Promis
   }
   return (
     <BlogChrome lang={lang}>
-      <h1>{copy.title}</h1>
-      {groups.size === 0 ? <p className="muted">{copy.empty}</p> : [...groups.entries()].map(([slug, items]) => {
-        const post = choosePost(items, lang);
-        if (!post) return null;
-        const category = lang === "fr" ? post.categoryFr ?? post.categoryEn : post.categoryEn ?? post.categoryFr;
-        return (
-          <section className="card" key={slug}>
-            {category ? <p className="muted small">{category}</p> : null}
-            <h2><a href={`/blog/${post.slug}?lang=${post.lang}`}>{post.title}</a></h2>
-            {post.excerpt ? <p>{post.excerpt}</p> : null}
-            <AuthorLine name={post.authorName} url={post.authorUrl} role={post.authorRole} label={copy.author} />
-            <p><a href={`/blog/${post.slug}?lang=${post.lang}`}>{copy.read}</a></p>
-          </section>
-        );
-      })}
+      <section className="page-hero">
+        <div className="container">
+          <span className="eyebrow">{copy.heroEyebrow}</span>
+          <h1>{copy.heroTitle}</h1>
+          <p>{copy.heroText.replace("{legal}", brand.legalName)}</p>
+        </div>
+      </section>
+      <section className="section">
+        <div className="container">
+          {groups.size === 0 ? <p className="lead">{copy.empty}</p> : (
+            <div className="blog-grid">
+              {[...groups.entries()].map(([slug, items]) => {
+                const post = choosePost(items, lang);
+                if (!post) return null;
+                const when = formatPostDate(post.publishedAt, lang);
+                const href = `/blog/${post.slug}?lang=${post.lang}`;
+                return (
+                  <article className="post-card" key={slug}>
+                    {post.coverImageUrl ? (
+                      <a href={href} className="post-card-image">
+                        <img src={post.coverImageUrl} alt="" loading="lazy" />
+                      </a>
+                    ) : null}
+                    <div className="post-card-body">
+                      {when ? <span className="post-meta">{when}</span> : null}
+                      <h3><a href={href}>{post.title}</a></h3>
+                      {post.excerpt ? <p>{post.excerpt}</p> : null}
+                      <a className="text-link" href={href}>
+                        <span>{copy.read}</span>
+                        <span aria-hidden="true">→</span>
+                      </a>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <p>
+            <a className="text-link" href="/blog.html">
+              <span>{copy.archive}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </p>
+        </div>
+      </section>
     </BlogChrome>
   );
 }

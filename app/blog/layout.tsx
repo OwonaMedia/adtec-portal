@@ -19,6 +19,10 @@ export default async function BlogLayout({ children }: { children: React.ReactNo
   const theme = await loadTheme();
   return (
     <>
+      {/* Das Mandanten-CSS der statischen Seiten (Farben, Kopfzeile, Hero,
+          Karten, Fusszeile) – vor dem Theme-Link, damit ein gewählter Stil
+          weiterhin gewinnt. Die Datei liegt nach prepare-tenant in public/. */}
+      <link rel="stylesheet" href="/assets/css/style.css" />
       {theme !== "classic" ? <link rel="stylesheet" href={`/theme/${theme}`} /> : null}
       {children}
     </>

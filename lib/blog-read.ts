@@ -92,3 +92,16 @@ export async function postsBySlug(slug: string): Promise<BlogRow[]> {
 export function choosePost(rows: BlogRow[], lang: "en" | "fr"): BlogRow | null {
   return rows.find((row) => row.lang === lang) ?? rows[0] ?? null;
 }
+
+// Datum wie auf den statischen Blog-Karten ("11 December 2026" /
+// "11 décembre 2026"), ohne Komma, Zeitzone Europe/Berlin.
+export function formatPostDate(iso: string | null, lang: "en" | "fr"): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", {
+    dateStyle: "long",
+    timeZone: "Europe/Berlin",
+  }).format(date);
+}
+

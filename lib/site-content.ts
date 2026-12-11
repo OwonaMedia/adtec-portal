@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { db } from "./db";
 import { hasDatabase } from "./blog-read";
 import { tenantIdFrom } from "./tenant";
-import { applyOverrides, applyTheme, extractSlots, isSitePage, type Override, type Slot, type SitePage } from "./site-content-core";
+import { applyOverrides, applyTheme, extractSiteChrome, extractSlots, isSitePage, type Override, type Slot, type SitePage } from "./site-content-core";
 import { DEFAULT_THEME, isTheme, type ThemeId } from "./site-themes";
 
 // Das Original liegt unter tenants/<id>/public/. next.config.mjs legt es in den Trace der Routen.
@@ -50,3 +50,18 @@ export async function renderPage(page: string): Promise<string | null> {
 export function slotsOf(page: SitePage): Slot[] {
   return extractSlots(readOriginal(page));
 }
+
+// Kopf- und Fusszeile für den Blog aus der Startseite des Mandanten
+// (siehe extractSiteChrome). Schlägt das Auslesen fehl, kommt null zurück –
+// BlogChrome fällt dann auf den bisherigen einfachen Kopf zurück, nie auf
+// eine leere Seite.
+export function siteChrome(lang: "en" | "fr", enUrl: string, frUrl: string, env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): { header: string; footer: string } | null {
+  let html: string;
+  try {
+    html = readOriginal("index", env, cwd);
+  } catch {
+    return null;
+  }
+  return extractSiteChrome(html, lang, enUrl, frUrl);
+}
+
