@@ -31,8 +31,9 @@ test.before(async () => {
   if (skip) return;
   await sql`drop schema public cascade`; await sql`create schema public`;
   for (const f of readdirSync("migrations").sort()) await sql.unsafe(readFileSync(`migrations/${f}`, "utf8"));
-  await sql`insert into campaigns (name, slug, prefix, commission_percent) values ('Test', 'test', 'TST', 10)`;
+  await sql`insert into campaigns (name, slug, prefix, commission_percent, discount_xaf) values ('Test', 'test', 'TST', 10, 5000)`;
   await sql`insert into campaigns (name, slug, prefix) values ('Ohne Satz', 'nosatz', 'NOS')`;
+  await sql`insert into campaigns (name, slug, prefix, commission_percent, discount_xaf) values ('Snapshot', 'snap', 'SNP', 30, 5000)`;
 });
 test.after(async () => { await sql.end(); });
 
@@ -87,29 +88,54 @@ test("Abgelaufener Bestaetigungscode wird abgelehnt", { skip }, async () => {
   assert.deepEqual(await confirmVerification(sql, s.token, await otpFor(p)), { ok: false, error: "expired" });
 });
 
-test("Einloesung: einmalig, idempotent, Provision, Storno erlaubt neue Einloesung", { skip }, async () => {
+test("Einloesung: einmalig, idempotent, Provision vom Gewinn, Storno erlaubt neue Einloesung", { skip }, async () => {
   const code = (await sql`select code from codes where code like 'TST-%' limit 1`)[0].code;
-  const r1 = await recordRedemption(sql, { code: code.toLowerCase(), channel: "online", orderRef: "ORD-1", valueXaf: 50000, userId: null });
-  assert.ok(r1.ok && r1.commissionXaf === 5000 && !r1.duplicate);
-  const dup = await recordRedemption(sql, { code, channel: "online", orderRef: "ORD-1", valueXaf: 50000, userId: null });
+  // Auftragswert 50 000, Gewinn 20 000, Satz 10 % -> Provision 2 000 (vom Gewinn, nicht vom Auftragswert).
+  const r1 = await recordRedemption(sql, { code: code.toLowerCase(), channel: "online", orderRef: "ORD-1", valueXaf: 50000, profitXaf: 20000, userId: null });
+  assert.ok(r1.ok && r1.commissionXaf === 2000 && !r1.duplicate);
+  const stored = await sql`select profit_xaf, commission_percent, commission_xaf from redemptions where id = ${r1.redemptionId}`;
+  assert.equal(Number(stored[0].profit_xaf), 20000);
+  assert.equal(Number(stored[0].commission_percent), 10);
+  assert.equal(Number(stored[0].commission_xaf), 2000);
+  const dup = await recordRedemption(sql, { code, channel: "online", orderRef: "ORD-1", valueXaf: 50000, profitXaf: 20000, userId: null });
   assert.ok(dup.ok && dup.duplicate, "gleiche Bestellung wird nicht doppelt gebucht");
   assert.equal((await sql`select count(*)::int n from redemptions`)[0].n, 1);
-  assert.deepEqual(await recordRedemption(sql, { code, channel: "local", orderRef: "ORD-2", valueXaf: 1000, userId: null }), { ok: false, error: "already_redeemed" });
+  assert.deepEqual(await recordRedemption(sql, { code, channel: "local", orderRef: "ORD-2", valueXaf: 1000, profitXaf: 500, userId: null }), { ok: false, error: "already_redeemed" });
   assert.ok(await reverseRedemption(sql, { redemptionId: r1.redemptionId, reason: "Fehlbuchung", userId: (await mkUser()) }));
-  const r3 = await recordRedemption(sql, { code, channel: "local", orderRef: "ORD-3", valueXaf: 20000, userId: null });
-  assert.ok(r3.ok);
+  const r3 = await recordRedemption(sql, { code, channel: "local", orderRef: "ORD-3", valueXaf: 20000, profitXaf: 5000, userId: null });
+  assert.ok(r3.ok && r3.commissionXaf === 500);
+});
+
+test("Ohne Gewinn bleibt der Provisionsbetrag leer (API ohne profit_xaf bleibt gueltig)", { skip }, async () => {
+  const code = await newLead("+237600000010");
+  const r = await recordRedemption(sql, { code, channel: "online", orderRef: "NP-1", valueXaf: 80000, profitXaf: null, userId: null });
+  assert.ok(r.ok && r.commissionXaf === null);
+  const stored = await sql`select profit_xaf, commission_xaf from redemptions where id = ${r.redemptionId}`;
+  assert.equal(stored[0].profit_xaf, null);
+  assert.equal(stored[0].commission_xaf, null);
+});
+
+test("Snapshot: spaetere Satz- und Rabattaenderung an der Kampagne laesst alte Einloesungen unveraendert", { skip }, async () => {
+  const code = await newLead("+237600000011", "snap");
+  const r = await recordRedemption(sql, { code, channel: "local", orderRef: "SNAP-1", valueXaf: 100000, profitXaf: 40000, userId: null });
+  assert.ok(r.ok && r.commissionXaf === 12000, "30 % von 40 000 Gewinn");
+  await sql`update campaigns set commission_percent = 50, discount_xaf = 9000 where slug = 'snap'`;
+  const stored = await sql`select profit_xaf, commission_percent, commission_xaf from redemptions where id = ${r.redemptionId}`;
+  assert.equal(Number(stored[0].profit_xaf), 40000);
+  assert.equal(Number(stored[0].commission_percent), 30, "Satz-Snapshot bleibt 30 %");
+  assert.equal(Number(stored[0].commission_xaf), 12000, "Betrag-Snapshot bleibt 12 000");
 });
 
 test("Ohne festgelegten Provisionssatz bleibt der Betrag leer", { skip }, async () => {
   const code = await newLead("+237600000005", "nosatz");
-  const r = await recordRedemption(sql, { code, channel: "local", orderRef: "N-1", valueXaf: 10000, userId: null });
+  const r = await recordRedemption(sql, { code, channel: "local", orderRef: "N-1", valueXaf: 10000, profitXaf: 4000, userId: null });
   assert.ok(r.ok && r.commissionXaf === null);
 });
 
 test("Abgelaufener Tracking-Code kann nicht eingeloest werden", { skip }, async () => {
   const code = await newLead("+237600000006");
   await sql`update codes set expires_at = now() - interval '1 day' where code = ${code}`;
-  assert.deepEqual(await recordRedemption(sql, { code, channel: "local", orderRef: "E-1", valueXaf: 1000, userId: null }), { ok: false, error: "expired" });
+  assert.deepEqual(await recordRedemption(sql, { code, channel: "local", orderRef: "E-1", valueXaf: 1000, profitXaf: null, userId: null }), { ok: false, error: "expired" });
 });
 
 test("STOP: Werbung vs. alles, sofort, inkl. wartender Nachrichten, ohne Doppelverarbeitung", { skip }, async () => {
@@ -141,11 +167,15 @@ test("Nachweis-Tabellen sind nur anhaengend", { skip }, async () => {
   ]) await assert.rejects(q, /nur anhaengend/);
 });
 
-test("Monatsbericht enthaelt Einloesungen samt Storno", { skip }, async () => {
+test("Monatsbericht enthaelt Einloesungen samt Storno, Gewinn und Rabatt", { skip }, async () => {
   const month = (await sql`select to_char(now() at time zone 'Africa/Douala', 'YYYY-MM') m`)[0].m;
   const rows = await monthlyReport(sql, month);
   assert.ok(rows.length >= 3);
   assert.ok(rows.some((r) => r.reversal_reason === "Fehlbuchung"));
+  const ord1 = rows.find((r) => r.order_ref === "ORD-1");
+  assert.ok(ord1, "ORD-1 steht im Bericht");
+  assert.equal(Number(ord1.profit_xaf), 20000, "Bericht weist den Gewinn der Einloesung aus");
+  assert.equal(Number(ord1.discount_xaf), 5000, "Bericht weist den Festbetrag-Rabatt der Kampagne aus");
 });
 
 async function mkUser(): Promise<string> {

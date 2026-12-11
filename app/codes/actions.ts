@@ -14,6 +14,13 @@ const pct = (f: FormData, k: string): number | null => {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : NaN;
 };
+// XAF-Betrag aus dem Formular: leer = nicht gesetzt (null), sonst ganze Zahl; NaN = ungueltig.
+const amount = (f: FormData, k: string, allowZero: boolean): number | null => {
+  const v = str(f, k, 12).replace(/[\s.]/g, "");
+  if (v === "") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && (allowZero ? n >= 0 : n > 0) ? n : NaN;
+};
 
 async function editor(owner = false): Promise<User> {
   const u = await currentUser();
@@ -28,18 +35,20 @@ export async function saveCampaign(f: FormData) {
   const id = str(f, "id", 40);
   const commission = pct(f, "commission"), discount = pct(f, "discount");
   if (Number.isNaN(commission) || Number.isNaN(discount)) back("rate");
+  const discountXaf = amount(f, "discount_xaf", false);
+  if (Number.isNaN(discountXaf)) back("amount");
   const days = Number(str(f, "days", 4) || 30);
   if (!Number.isInteger(days) || days < 1 || days > 365) back("days");
   if (id) {
-    await db()`update campaigns set commission_percent = ${commission}, discount_percent = ${discount}, valid_days = ${days},
+    await db()`update campaigns set commission_percent = ${commission}, discount_percent = ${discount}, discount_xaf = ${discountXaf}, valid_days = ${days},
       active = ${f.get("active") === "on"} where id = ${id}`;
-    await audit(db(), u.id, "campaign_updated", id, { commission, discount, days });
+    await audit(db(), u.id, "campaign_updated", id, { commission, discount, discountXaf, days });
   } else {
     const slug = str(f, "slug", 40).toLowerCase(), prefix = str(f, "prefix", 8).toUpperCase(), name = str(f, "name", 100);
     if (!name || !/^[a-z0-9-]{2,40}$/.test(slug) || !/^[A-Z0-9]{2,8}$/.test(prefix)) back("campaign");
     try {
-      await db()`insert into campaigns (name, slug, prefix, commission_percent, discount_percent, valid_days)
-        values (${name}, ${slug}, ${prefix}, ${commission}, ${discount}, ${days})`;
+      await db()`insert into campaigns (name, slug, prefix, commission_percent, discount_percent, discount_xaf, valid_days)
+        values (${name}, ${slug}, ${prefix}, ${commission}, ${discount}, ${discountXaf}, ${days})`;
     } catch { back("exists"); }
     await audit(db(), u.id, "campaign_created", slug);
   }
@@ -50,9 +59,10 @@ export async function saveCampaign(f: FormData) {
 export async function redeemLocal(f: FormData) {
   const u = await editor();
   const value = Number(str(f, "value", 12));
+  const profit = amount(f, "profit", true);
   const order = str(f, "order_ref", 100);
-  if (!order || !Number.isInteger(value) || value <= 0) back("input");
-  const r = await recordRedemption(db(), { code: str(f, "code", 40), channel: "local", orderRef: order, valueXaf: value, userId: u.id });
+  if (!order || !Number.isInteger(value) || value <= 0 || Number.isNaN(profit)) back("input");
+  const r = await recordRedemption(db(), { code: str(f, "code", 40), channel: "local", orderRef: order, valueXaf: value, profitXaf: profit, userId: u.id });
   revalidatePath("/codes");
   back(r.ok ? "redeemed" : `e_${r.error}`);
 }
