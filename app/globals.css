@@ -67,3 +67,10 @@ input, select, textarea { font-size: 16px; }
 
 .site-footer { margin: 32px auto 24px; text-align: center; font-size: .8rem; }
 .site-footer a { color: inherit; }
+
+/* Blog im Website-Design: Sprachumschalter als Anker (kein JS, kein
+   Inline-Skript) und Artikel-Textspalte wie .post-body (760 px). */
+.language a { color: #89958d; padding: 5px; text-decoration: none; }
+.language a[aria-current="true"] { color: var(--ink); }
+.post-column { max-width: 760px; margin: 0 auto; }
+

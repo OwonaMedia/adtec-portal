@@ -41,6 +41,9 @@ export function middleware(req: NextRequest) {
   if (pathname === "/blog" || pathname.startsWith("/blog/")) {
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set("x-public-lang", req.nextUrl.searchParams.get("lang") === "fr" ? "fr" : "en");
+    // Root-Layout: auf /blog keinen <main>-Rahmen und keinen Impressum-
+    // Footer (BlogChrome bringt Kopf/Fuss der Website selbst mit).
+    requestHeaders.set("x-blog-page", "1");
     // Prefetch-Anfragen (next/link) bekommen keinen Nonce: Die Antwort ist
     // ein RSC-Payload, kein Dokument; die CSP wuerde dort verworfen.
     if (req.headers.get("next-router-prefetch") === "1") {
