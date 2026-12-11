@@ -1,1 +1,113 @@
-{"aiNotice":{"en":"Written by AI, assisted by {author}","fr":"Rédigé par une IA, assisté par {author}"},"aiNoticeReview":"demo placeholder, no review needed","authorNote":"Demo tenant (Ring 0), created 2026-12-11","authors":[{"name":"Salomon Owona","url":"https://ndasi.com"}],"bannedWords":[],"blogSlot":"07:45","categories":[{"en":"General","fr":"Général","slug":"general"}],"enabledPlatforms":[],"hashtags":[],"imageContext":"Neutral placeholder context for the demo tenant. No real places, people or projects.","languages":["en","fr"],"linkPolicy":"own-site","platforms":{"facebook":{"flagEnv":"SOCIAL_FACEBOOK_ENABLED","handle":"","optionalEnv":[],"requiredEnv":["FACEBOOK_PAGE_ID","FACEBOOK_PAGE_ACCESS_TOKEN","META_GRAPH_VERSION","META_APP_ID","META_APP_SECRET"]},"instagram":{"flagEnv":"SOCIAL_INSTAGRAM_ENABLED","handle":"","optionalEnv":[],"requiredEnv":["INSTAGRAM_BUSINESS_ACCOUNT_ID","INSTAGRAM_ACCESS_TOKEN","META_GRAPH_VERSION","META_APP_ID","META_APP_SECRET"]},"linkedin":{"flagEnv":"SOCIAL_LINKEDIN_ENABLED","handle":"","optionalEnv":[],"requiredEnv":["LINKEDIN_ORGANIZATION_ID","LINKEDIN_ACCESS_TOKEN"]},"pinterest":{"flagEnv":"SOCIAL_PINTEREST_ENABLED","handle":"","optionalEnv":["PINTEREST_APP_ID","PINTEREST_APP_SECRET"],"requiredEnv":["PINTEREST_ACCESS_TOKEN","PINTEREST_BOARD_ID"]},"tiktok":{"flagEnv":"SOCIAL_TIKTOK_ENABLED","handle":"","optionalEnv":[],"requiredEnv":["TIKTOK_CLIENT_KEY","TIKTOK_CLIENT_SECRET","TIKTOK_ACCESS_TOKEN"]},"youtube":{"flagEnv":"SOCIAL_YOUTUBE_ENABLED","handle":"","optionalEnv":[],"requiredEnv":["YT_CLIENT_ID","YT_CLIENT_SECRET","YT_REFRESH_TOKEN"]}},"postingSlots":[],"timezone":"Europe/Berlin","tone":"Neutral demo voice. This tenant exists only to test new releases (Ring 0). Never publish anything from this tenant.","topicSource":{"batchSize":10,"minOpen":3,"mode":"site","pages":["index.html","services.html","about.html","faq.html","portfolio.html"]}}
+{
+  "aiNotice": {
+    "en": "Written by AI, assisted by {author}",
+    "fr": "Rédigé par une IA, assisté par {author}"
+  },
+  "aiNoticeReview": "demo placeholder, no review needed",
+  "authorNote": "Demo tenant (Ring 0), created 2026-12-11",
+  "authors": [
+    {
+      "name": "Salomon Owona",
+      "url": "https://ndasi.com"
+    }
+  ],
+  "bannedWords": [],
+  "blogSlot": "07:45",
+  "categories": [
+    {
+      "en": "General",
+      "fr": "Général",
+      "slug": "general"
+    }
+  ],
+  "enabledPlatforms": [],
+  "hashtags": [],
+  "imageContext": "Neutral placeholder context for the demo tenant. No real places, people or projects.",
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "linkPolicy": "own-site",
+  "platforms": {
+    "facebook": {
+      "flagEnv": "SOCIAL_FACEBOOK_ENABLED",
+      "handle": "DEMO_DISABLED",
+      "optionalEnv": [],
+      "requiredEnv": [
+        "FACEBOOK_PAGE_ID",
+        "FACEBOOK_PAGE_ACCESS_TOKEN",
+        "META_GRAPH_VERSION",
+        "META_APP_ID",
+        "META_APP_SECRET"
+      ]
+    },
+    "instagram": {
+      "flagEnv": "SOCIAL_INSTAGRAM_ENABLED",
+      "handle": "DEMO_DISABLED",
+      "optionalEnv": [],
+      "requiredEnv": [
+        "INSTAGRAM_BUSINESS_ACCOUNT_ID",
+        "INSTAGRAM_ACCESS_TOKEN",
+        "META_GRAPH_VERSION",
+        "META_APP_ID",
+        "META_APP_SECRET"
+      ]
+    },
+    "linkedin": {
+      "flagEnv": "SOCIAL_LINKEDIN_ENABLED",
+      "handle": "DEMO_DISABLED",
+      "optionalEnv": [],
+      "requiredEnv": [
+        "LINKEDIN_ORGANIZATION_ID",
+        "LINKEDIN_ACCESS_TOKEN"
+      ]
+    },
+    "pinterest": {
+      "flagEnv": "SOCIAL_PINTEREST_ENABLED",
+      "handle": "DEMO_DISABLED",
+      "optionalEnv": [
+        "PINTEREST_APP_ID",
+        "PINTEREST_APP_SECRET"
+      ],
+      "requiredEnv": [
+        "PINTEREST_ACCESS_TOKEN",
+        "PINTEREST_BOARD_ID"
+      ]
+    },
+    "tiktok": {
+      "flagEnv": "SOCIAL_TIKTOK_ENABLED",
+      "handle": "DEMO_DISABLED",
+      "optionalEnv": [],
+      "requiredEnv": [
+        "TIKTOK_CLIENT_KEY",
+        "TIKTOK_CLIENT_SECRET",
+        "TIKTOK_ACCESS_TOKEN"
+      ]
+    },
+    "youtube": {
+      "flagEnv": "SOCIAL_YOUTUBE_ENABLED",
+      "handle": "DEMO_DISABLED",
+      "optionalEnv": [],
+      "requiredEnv": [
+        "YT_CLIENT_ID",
+        "YT_CLIENT_SECRET",
+        "YT_REFRESH_TOKEN"
+      ]
+    }
+  },
+  "postingSlots": [],
+  "timezone": "Europe/Berlin",
+  "tone": "Neutral demo voice. This tenant exists only to test new releases (Ring 0). Never publish anything from this tenant.",
+  "topicSource": {
+    "batchSize": 10,
+    "minOpen": 3,
+    "mode": "site",
+    "pages": [
+      "index.html",
+      "services.html",
+      "about.html",
+      "faq.html",
+      "portfolio.html"
+    ]
+  }
+}
