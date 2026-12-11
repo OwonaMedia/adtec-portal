@@ -29,6 +29,14 @@ const publicSite = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://images.unsplash.com; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
 ];
+
+// Blog: KEIN statischer CSP-Header. Die Nonce-CSP kommt aus middleware.ts
+// (pro Request, script-src 'nonce-…' 'strict-dynamic'). Zwei CSP-Header
+// werden vom Browser beide durchgesetzt (Schnittmenge) – ein statischer
+// Header hier wuerde den Nonce-Fix wirkungslos machen. Alle anderen
+// Header (Referrer, nosniff, Frame, HSTS) gelten fuer /blog wie bisher.
+const publicSiteNoCsp = publicSite.filter((h) => h.key !== "Content-Security-Policy");
+
 const SEGMENTS = "dashboard|tasks|permits|budget|risks|diary|documents|messages|team|codes|my|chat|files|login|invite|reset|c|api|content|site";
 const APP = `(${SEGMENTS})`;
 
@@ -71,7 +79,9 @@ export default {
     return [
       { source: `/${APP}/:path*`, headers: secure },
       { source: `/${APP}`, headers: secure },
-      { source: `/:path((?!(?:${SEGMENTS})(?:/|$)).*)`, headers: publicSite },
+      { source: "/blog", headers: publicSiteNoCsp },
+      { source: "/blog/:path*", headers: publicSiteNoCsp },
+      { source: `/:path((?!(?:${SEGMENTS}|blog)(?:/|$)).*)`, headers: publicSite },
     ];
   },
 };
