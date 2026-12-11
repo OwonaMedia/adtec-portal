@@ -155,7 +155,7 @@ body{background:var(--cream)}
 h1,h2,h3{text-transform:none;letter-spacing:-.025em;font-weight:700}
 h3{font-size:20px}
 .site-header{background:#fff;box-shadow:0 1px 0 var(--line)}
-@media(min-width:701px){.header-inner{height:80px}}
+@media(min-width:701px){.header-inner{height:80px;gap:24px}.header-inner .nav{gap:18px}.header-inner .header-actions{gap:12px}.header-inner .nav a,.header-inner .button{white-space:nowrap}}
 .brand{color:var(--ink)}
 .brand strong{font-size:15px;letter-spacing:.08em}
 .brand small{color:var(--gold);letter-spacing:.2em}
