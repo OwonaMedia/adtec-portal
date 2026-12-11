@@ -6,8 +6,26 @@ import { tenant } from "@/lib/tenant";
 export const dynamic = "force-dynamic";
 
 const COPY = {
-  en: { title: "Blog", empty: "No published articles yet.", read: "Read article", author: "Author" },
-  fr: { title: "Blog", empty: "Aucun article publié pour le moment.", read: "Lire l'article", author: "Auteur" },
+  en: {
+    title: "Blog",
+    empty: "No published articles yet.",
+    read: "Read article",
+    author: "Author",
+    errorTitle: "The blog is temporarily unavailable.",
+    errorText: "The articles could not be loaded. Please try again in a moment.",
+    retry: "Try again",
+    home: "Home",
+  },
+  fr: {
+    title: "Blog",
+    empty: "Aucun article publié pour le moment.",
+    read: "Lire l'article",
+    author: "Auteur",
+    errorTitle: "Le blog est temporairement indisponible.",
+    errorText: "Les articles n'ont pas pu être chargés. Veuillez réessayer dans un moment.",
+    retry: "Réessayer",
+    home: "Accueil",
+  },
 } as const;
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ lang?: string }> }): Promise<Metadata> {
@@ -28,10 +46,33 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   };
 }
 
+
 export default async function BlogIndex({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {
   const lang = pickLang((await searchParams).lang);
   const copy = COPY[lang];
-  const rows = await listPublished();
+  let rows: Awaited<ReturnType<typeof listPublished>>;
+  try {
+    rows = await listPublished();
+  } catch {
+    // Absichtlich ohne Fehlerdetails: Weder Besucher noch Server-Log bekommen
+    // die DB-Fehlermeldung zu sehen (Verbindungsfehler können Zugangsdaten
+    // enthalten). Statt eines abgebrochenen Streams gibt es eine sichtbare
+    // Fehlermeldung im Portal-Design.
+    console.error("blog index: listPublished failed");
+    return (
+      <BlogChrome lang={lang}>
+        <h1>{copy.title}</h1>
+        <section className="card">
+          <h2 className="error">{copy.errorTitle}</h2>
+          <p>{copy.errorText}</p>
+          <p>
+            <a className="btn" href={`/blog?lang=${lang}`}>{copy.retry}</a>{" "}
+            <a href="/">{copy.home}</a>
+          </p>
+        </section>
+      </BlogChrome>
+    );
+  }
   const groups = new Map<string, typeof rows>();
   for (const row of rows) {
     const list = groups.get(row.slug) ?? [];
