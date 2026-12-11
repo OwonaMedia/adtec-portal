@@ -115,7 +115,7 @@ export default async function BlogIndex({ searchParams }: { searchParams: Promis
                       </a>
                     ) : null}
                     <div className="post-card-body">
-                      {when ? <span className="post-meta">{when}</span> : null}
+                      {when ? <time className="post-meta" dateTime={post.publishedAt ?? undefined}>{when}</time> : null}
                       <h3><a href={href}>{post.title}</a></h3>
                       {post.excerpt ? <p>{post.excerpt}</p> : null}
                       <a className="text-link" href={href}>
