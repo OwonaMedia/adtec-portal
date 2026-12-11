@@ -31,13 +31,52 @@ export function postgresOptions(url: string, extra: PgExtra = {}): PgExtra {
   return options;
 }
 
+// connect_timeout 5 s statt bisher 10 s: Ein stockender DB-Strom (z. B. NHY
+// CONNECT_TIMEOUT 173.249.2.158:54323 am 11.12. 08:47) soll schnell scheitern,
+// damit die Seite die Fehlermeldung zeigt, statt dass das Lade-Skeleton stehen
+// bleibt. Ein kurzer Verbindungsfehler bekommt über withDbRetry genau einen
+// zweiten Versuch.
+const CONNECT_TIMEOUT_SECONDS = 5;
+
 export function db() {
   if (!globalThis.__sql) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL ist nicht gesetzt.");
-    globalThis.__sql = postgres(url, postgresOptions(url, { max: 3, idle_timeout: 20, connect_timeout: 10, onnotice: () => {} }) as postgres.Options<{}>);
+    globalThis.__sql = postgres(url, postgresOptions(url, { max: 3, idle_timeout: 20, connect_timeout: CONNECT_TIMEOUT_SECONDS, onnotice: () => {} }) as postgres.Options<{}>);
   }
   return globalThis.__sql;
+}
+
+// Fehler, die auf einen abgebrochenen oder nicht zustande gekommenen
+// Verbindungsaufbau hindeuten (postgres.js meldet sie je nach Ursache mit
+// errno-Code oder als Timeout-Text). Abfragefehler (falsches SQL, Constraint)
+// gehören nicht dazu und werden nicht wiederholt.
+const RETRYABLE_CODES = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "EPIPE", "ENOTFOUND", "EAI_AGAIN"]);
+
+export function isConnectionError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === "string" && RETRYABLE_CODES.has(code)) return true;
+  const message = (err as { message?: unknown }).message;
+  return (
+    typeof message === "string" &&
+    /connect|timeout|timed out|connection (terminated|reset|refused|closed)/i.test(message)
+  );
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// Führt run() aus und wiederholt es genau einmal, wenn der erste Versuch an
+// einem Verbindungsfehler scheitert. Nur für Lesezugriffe gedacht, bei denen
+// ein zweiter Versuch dasselbe Ergebnis liefert.
+export async function withDbRetry<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (!isConnectionError(err)) throw err;
+    await sleep(500);
+    return await run();
+  }
 }
 
 // Beendet den in db() angelegten Pool und vergisst ihn, damit ein späterer
