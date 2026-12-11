@@ -1,5 +1,8 @@
 # Changelog: workers/tenant-reels
 
+## 0.1.8 (2026-12-11)
+- tenant-blog@: log the /api/jobs/blog response body (first 2000 chars) together with the HTTP code in the journal instead of discarding it, so a 200 with generated:0 is visible. No behaviour change: exit code, slots and secrets unchanged.
+
 ## 0.1.7 (2026-12-03)
 - Blog timers: adtec 07:45, nhy 08:35 Europe/Berlin. Reel timers: adtec 10:30 and 18:00, nhy 11:30 and 21:00. Installed disabled. Reel test mode stays on until REELS_TEST_MODE=0.
 
