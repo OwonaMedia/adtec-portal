@@ -35,7 +35,18 @@ export function db() {
   if (!globalThis.__sql) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL ist nicht gesetzt.");
-    globalThis.__sql = postgres(url, postgresOptions(url, { max: 3, idle_timeout: 20, onnotice: () => {} }) as postgres.Options<{}>);
+    globalThis.__sql = postgres(url, postgresOptions(url, { max: 3, idle_timeout: 20, connect_timeout: 10, onnotice: () => {} }) as postgres.Options<{}>);
   }
   return globalThis.__sql;
+}
+
+// Beendet den in db() angelegten Pool und vergisst ihn, damit ein späterer
+// Aufruf von db() einen frischen Pool anlegt. Nur für Tests gedacht: Die App
+// hält den Pool für die Lebensdauer des Servers. Ohne closeDb() hält eine
+// offene Verbindung die Node-Event-Loop am Leben und node --test beendet
+// den Prozess nie (CI-Hänger seit PR #15).
+export async function closeDb(): Promise<void> {
+  const sql = globalThis.__sql;
+  globalThis.__sql = undefined;
+  if (sql) await sql.end();
 }
