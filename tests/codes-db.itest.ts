@@ -11,7 +11,7 @@ import { createLinkCode, link, reply } from "../lib/assistant";
 
 const url = process.env.DATABASE_URL;
 const skip = !url;
-const sql = postgres(url ?? "postgres://x", { max: 2, onnotice: () => {} });
+const sql = postgres(url ?? "postgres://x", { max: 2, connect_timeout: 10, onnotice: () => {} });
 const PHONE = "+237600000001";
 let n = 0;
 
@@ -356,3 +356,4 @@ test("Antwort des Personals: wird zugestellt, nicht nach STOP ALLE, nie doppelt"
   assert.deepEqual(await deliverAnswers(sql, send), { sent: 0, blocked: 1 });
   assert.deepEqual(sent, ["9950:Antwort A"]);
 });
+
