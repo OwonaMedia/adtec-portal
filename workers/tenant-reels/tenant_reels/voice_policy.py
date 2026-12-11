@@ -4,7 +4,7 @@ Kein Stimmklon mehr (entfernt 11.12.2026): Der Klon-Modus ist tot. Der Worker
 hat den Klon nie selbst gesprochen – _clone hat NDASIs reels.synthesize_voice
 aufgerufen, das seit den NDASI-PRs #1/#2 nur generische KI-Stimmen spricht
 (EN Kokoro, FR Piper). Trotzdem stand in Caption und eingebranntem Hinweis
-„Voice clone of Salomon Owona" (Beleg: ADTEC-Reel 11.12.2026, Tonspur Kokoro
+„Voice clone of Salomon Owona" (Beleg: Tenant-Reel 11.12.2026, Tonspur Kokoro
 af_heart, Label "clone"). Jede Zeile spricht jetzt eine neutrale KI-Stimme:
 EN Kokoro am_michael (Apache 2.0), FR Piper fr_FR-upmc-medium, Sprecher
 pierre (CC BY-SA 4.0). Es gibt überhaupt keinen Klon mehr – auch nicht von
