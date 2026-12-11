@@ -1,5 +1,6 @@
 import { siteChrome } from "@/lib/site-content";
 import { tenant } from "@/lib/tenant";
+import BlogMenuToggle from "./BlogMenuToggle";
 
 function authorHref(url: string | null): string | null {
   if (!url) return null;
@@ -39,6 +40,7 @@ export default function BlogChrome({
       : { archive: "Earlier articles", label: "Language" };
     return (
       <div className="public-blog">
+        <BlogMenuToggle />
         <header className="blog-top">
           <a href="/">{brand.name}</a>
           <nav aria-label={copy.label}>
@@ -60,6 +62,7 @@ export default function BlogChrome({
   }
   return (
     <>
+      <BlogMenuToggle />
       <div dangerouslySetInnerHTML={{ __html: chrome.header }} />
       {children}
       <div dangerouslySetInnerHTML={{ __html: chrome.footer }} />

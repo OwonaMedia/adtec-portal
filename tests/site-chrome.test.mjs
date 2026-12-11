@@ -49,3 +49,28 @@ test("siteChrome liest aus der Mandanten-Startseite, unbekannter Mandant null", 
   }
   assert.equal(siteChrome("en", "/blog?lang=en", "/blog?lang=fr", ENV("falsch")), null);
 });
+
+test("Blog-Kopfzeile enthält Menü-Schalter und Nav (BlogMenuToggle hat etwas zu verdrahten)", () => {
+  for (const id of ids) {
+    const chrome = extractSiteChrome(html(id), "en", "/blog?lang=en", "/blog?lang=fr");
+    assert.ok(chrome, `${id} ohne Chrome`);
+    assert.match(chrome.header, /class="menu-toggle"/, `${id} kein Menü-Schalter`);
+    assert.match(chrome.header, /id="main-nav"/, `${id} keine Nav`);
+  }
+});
+
+test("NHY-Theme fixiert die Kopfzeilen-Höhe nur auf Desktop", () => {
+  const css = (id) => readFileSync(join(root, "tenants", id, "public", "assets", "css", "style.css"), "utf8");
+  // Die 80px-Kopfzeile aus dem NHY-Theme darf die mobile Regel
+  // (height:auto, max-width:700px) nicht schlagen, sonst läuft die
+  // aufgeklappte Nav bei schmalem Fenster über den Hero.
+  assert.equal(css("nhy").includes(".header-inner{height:80px}\n"), false, "nhy: 80px ausserhalb einer Desktop-Regel");
+  assert.match(css("nhy"), /@media\(min-width:701px\)\{\.header-inner\{height:80px\}\}/, "nhy: 80px nur auf Desktop");
+  assert.equal(css("adtec").includes(".header-inner{height:80px}"), false, "adtec: keine 80px-Regel");
+});
+
+test("Blog-Hero-Eyebrow steht wörtlich in Versalien (beide Sprachen)", () => {
+  const page = readFileSync(join(root, "app", "blog", "page.tsx"), "utf8");
+  assert.match(page, /heroEyebrow: "THE BLOG"/, "EN-Eyebrow nicht THE BLOG");
+  assert.match(page, /heroEyebrow: "LE BLOG"/, "FR-Eyebrow nicht LE BLOG");
+});
