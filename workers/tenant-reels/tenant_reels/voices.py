@@ -59,7 +59,20 @@ PLATFORMS = ("facebook", "instagram", "youtube", "tiktok")
 
 
 def credit_line(voice_status: str, model_path: str = "") -> str:
-    blob = " ".join((voice_status or "", model_path or "")).lower().replace(chr(92), "/")
+    # Wahrheitsregel: Der Nachweis nennt die Stimme, die wirklich gesprochen
+    # hat. Der Synthese-Status trägt Engine + Modell der gelaufenen Synthese
+    # ("ok kokoro am_michael", "ok piper fr_FR-upmc-medium speaker=1") und
+    # schlägt deshalb jeden Modellpfad aus der Konfiguration: worker.py
+    # reicht cfg.piper_model_fr immer mit durch – sprach Kokoro (EN), stand
+    # der Piper-Nachweis sonst fälschlich in der englischen Caption (Beleg:
+    # Test-Render 11.12.2026, voice_status "ok kokoro am_michael", Caption
+    # mit UPMC-Piper-Credit). Der Pfad zählt nur noch, wenn der Status gar
+    # keine Engine nennt (Alt-Aufrufer).
+    status = (voice_status or "").lower().replace(chr(92), "/")
+    if "kokoro" in status or "piper" in status:
+        blob = status
+    else:
+        blob = " ".join((status, (model_path or "").lower().replace(chr(92), "/")))
     if "fr_fr-upmc" in blob:
         return UPMC_FR_CREDIT
     if "fr_fr-mls" in blob:

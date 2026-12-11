@@ -203,6 +203,20 @@ def test_mls_credit_appended_once_to_all_platforms():
     assert with_credit(caps["facebook"], MLS_FR_CREDIT) == caps["facebook"]  # no duplicate
 
 
+def test_credit_line_real_synthesis_status_wins_over_config_path():
+    from tenant_reels.voices import UPMC_FR_CREDIT, credit_line
+    upmc_path = "/opt/piper/voices/fr_FR-upmc-medium.onnx"
+    # EN: Kokoro hat gesprochen. worker.py reicht cfg.piper_model_fr immer mit
+    # durch – der Pfad darf keinen Piper-Nachweis in die englische Caption
+    # bringen (Beleg: Test-Render 11.12.2026, "ok kokoro am_michael" mit
+    # UPMC-Piper-Credit in allen Captions).
+    assert credit_line("ok kokoro am_michael", upmc_path) == ""
+    assert credit_line("ok kokoro ff_siwis", "/opt/piper/voices/fr_FR-mls-medium.onnx") == ""
+    # FR: Piper upmc hat gesprochen – der Status allein trägt den Nachweis,
+    # auch ganz ohne mitgereichten Pfad.
+    assert credit_line("ok piper fr_FR-upmc-medium speaker=1") == UPMC_FR_CREDIT
+
+
 def test_portal_payload_includes_voice_credit_and_captions():
     from tenant_reels.voices import MLS_FR_CREDIT
     from tenant_reels.worker import portal_payload
