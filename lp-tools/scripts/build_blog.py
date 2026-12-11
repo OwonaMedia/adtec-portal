@@ -126,8 +126,8 @@ def site_chrome():
     header = source[source.index("<header"):source.index("</header>") + len("</header>")]
     footer = source[source.index("<footer"):source.index("</footer>") + len("</footer>")]
     header = header.replace(' aria-current="page"', "")
-    header = header.replace('<a href="blog.html" data-fr="Blog">Blog</a>',
-                            '<a href="blog.html" aria-current="page" data-fr="Blog">Blog</a>')
+    header = header.replace('<a href="/blog" data-fr="Blog">Blog</a>',
+                            '<a href="/blog" aria-current="page" data-fr="Blog">Blog</a>')
     return header, footer
 
 
@@ -251,7 +251,7 @@ def render_post(post, header, footer, newer, older):
         "mainEntityOfPage": f"{SITE_URL}/blog/{post['slug']}.html",
     }, ensure_ascii=False).replace("</", "<\\/")
 
-    body = f"""    <section class="page-hero post-hero"><div class="container"><span class="eyebrow"><a href="blog.html" data-fr="Le blog">The blog</a></span><h1 data-fr="{esc(post['fr']['title'])}">{esc(post['en']['title'])}</h1><p class="post-byline"><span><span data-fr="Par">By</span> {byline_name}</span><span data-fr="{date_fr(d)}">{date_en(d)}</span><span>{minutes} <span data-fr="min de lecture">min read</span></span></p></div></section>
+    body = f"""    <section class="page-hero post-hero"><div class="container"><span class="eyebrow"><a href="/blog" data-fr="Le blog">The blog</a></span><h1 data-fr="{esc(post['fr']['title'])}">{esc(post['en']['title'])}</h1><p class="post-byline"><span><span data-fr="Par">By</span> {byline_name}</span><span data-fr="{date_fr(d)}">{date_en(d)}</span><span>{minutes} <span data-fr="min de lecture">min read</span></span></p></div></section>
     <article class="section post"><div class="container">
       <figure class="post-hero-image"><img src="{unsplash(post['image'], 1600)}" alt="{esc(post['image_alt_en'])}"><figcaption>{esc(post['image_alt_en'])}{credit}</figcaption></figure>
       <div class="post-body">
@@ -271,7 +271,7 @@ def render_post(post, header, footer, newer, older):
 
 
 def render_sitemap(posts):
-    urls = [f"{SITE_URL}/{p}" for p in ("", "services.html", "portfolio.html", "about.html", "contact.html", "blog.html", "faq.html")]
+    urls = [f"{SITE_URL}/{p}" for p in ("", "services.html", "portfolio.html", "about.html", "contact.html", "blog", "faq.html")]
     entries = [f"<url><loc>{u}</loc></url>" for u in urls]
     entries += [f"<url><loc>{SITE_URL}/blog/{p['slug']}.html</loc><lastmod>{p['date'][:10]}</lastmod></url>" for p in posts]
     (SITE / "sitemap.xml").write_text(
@@ -298,3 +298,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
