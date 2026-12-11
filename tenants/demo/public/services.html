@@ -14,21 +14,20 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="index.html" aria-label="Demo-Portal home"><span><strong>DEMO-PORTAL</strong><small>RING 0 · RELEASE TEST</small></span></a>
-      <nav class="nav" aria-label="Main navigation">
-        <a href="index.html">Home</a><a href="services.html">Services</a><a href="portfolio.html">Projects</a><a href="/blog">Blog</a><a href="faq.html">FAQ</a><a href="about.html">About</a><a href="contact.html">Contact</a>
-        <a class="nav-login" href="/login">Client login</a></nav>
+      <a class="brand" href="index.html" aria-label="Demo-Portal home"><img src="assets/images/logo.jpg" alt=""><span><strong>DEMO-PORTAL</strong><small>RING 0 · RELEASE TEST</small></span></a>
+      <nav class="nav" id="main-nav" aria-label="Main navigation">
+        <a href="index.html" data-fr="Accueil">Home</a><a href="services.html" aria-current="page" data-fr="Services">Services</a><a href="portfolio.html" data-fr="Projets">Projects</a><a href="/blog" data-fr="Blog">Blog</a><a href="faq.html" data-fr="FAQ">FAQ</a><a href="about.html" data-fr="À propos">About</a><a href="contact.html" data-fr="Contact">Contact</a>
+      <a class="nav-login" href="/login" data-fr="Connexion client">Client login</a></nav>
+      <div class="header-actions"><a class="button button-outline" href="/login" data-fr="Connexion client">Client login</a><div class="language" aria-label="Language"><button type="button" data-language="en" aria-pressed="true">EN</button><span>/</span><button type="button" data-language="fr" aria-pressed="false">FR</button></div><button class="menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="main-nav" aria-expanded="false">☰</button></div>
     </div>
   </header>
   <main>
     <section class="hero"><div class="container">
-      <span class="eyebrow">Demo tenant · Ring 0</span>
-      <h1>Demo services</h1>
-      <p class="demo-note">This page is a placeholder. The demo tenant exists only to test new releases before they reach real tenants (see docs/ops/release-prozess.md).</p><p>Placeholder list: demo service one, demo service two, demo service three. Nothing here is a real offer.</p>
+      <span class="eyebrow" data-fr="Mandant démo · Ring 0">Demo tenant · Ring 0</span>
+      <h1 data-fr="Services démo">Demo services</h1>
+      <p class="demo-note" data-fr="Cette page est un espace réservé. Le mandant démo sert uniquement à tester les nouvelles versions avant leur arrivée chez les vrais mandants.">This page is a placeholder. The demo tenant exists only to test new releases before they reach real tenants (see docs/ops/release-prozess.md).</p><p data-fr="Liste factice : service démo un, service démo deux, service démo trois. Rien ici n’est une offre réelle.">Placeholder list: demo service one, demo service two, demo service three. Nothing here is a real offer.</p>
     </div></section>
   </main>
-  <footer class="site-footer"><div class="container">
-    <p>Demo-Portal – internal test tenant (Ring 0). No real company, no customer data. <a href="impressum.html">Imprint</a></p>
-  </div></footer>
+  <footer class="site-footer"><div class="container"><div class="footer-grid"><div><a class="brand" href="index.html"><img src="assets/images/logo.jpg" alt=""><span><strong>DEMO-PORTAL</strong><small>RING 0 · RELEASE TEST</small></span></a><p data-fr="Mandant de démonstration interne, uniquement pour tester les nouvelles versions.">Internal demo tenant, only for testing new releases.</p></div><div><h3 data-fr="Explorer">Explore</h3><ul><li><a href="services.html" data-fr="Services">Services</a></li><li><a href="portfolio.html" data-fr="Projets">Projects</a></li><li><a href="/blog" data-fr="Blog">Blog</a></li><li><a href="about.html" data-fr="À propos">About</a></li><li><a href="contact.html" data-fr="Contact">Contact</a></li></ul></div><div><h3 data-fr="Contact">Get in touch</h3><ul><li>Internal test tenant (Ring 0)</li><li><a href="impressum.html" data-fr="Mentions légales">Imprint</a></li></ul></div></div><div class="footer-bottom"><span>© Demo-Portal</span><span data-fr="Aucune entreprise réelle, aucune donnée client.">No real company, no customer data.</span></div></div></footer>
 </body>
 </html>

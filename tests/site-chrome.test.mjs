@@ -10,6 +10,12 @@ const ids = readdirSync(join(root, "tenants")).filter((n) => statSync(join(root,
 const html = (id) => readFileSync(join(root, "tenants", id, "public", "index.html"), "utf8");
 const ENV = (id) => ({ ...process.env, TENANT_ID: id });
 
+function cfg(id) {
+  return JSON.parse(readFileSync(join(root, "tenants", id, "config.json"), "utf8"));
+}
+
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 test("extractSiteChrome übernimmt Kopf- und Fusszeile, Blog ist aktiv", () => {
   for (const id of ids) {
     const chrome = extractSiteChrome(html(id), "en", "/blog?lang=en", "/blog?lang=fr");
@@ -45,7 +51,9 @@ test("siteChrome liest aus der Mandanten-Startseite, unbekannter Mandant null", 
   for (const id of ids) {
     const chrome = siteChrome("en", "/blog?lang=en", "/blog?lang=fr", ENV(id));
     assert.ok(chrome, `${id} ohne Chrome`);
-    assert.match(chrome.footer, new RegExp(id === "adtec" ? "ADTEC Construction" : "NHY Construction"), `${id} falscher Footer`);
+    // Erwartung aus der eigenen config.json des Mandanten (Rechtsname) gegen
+    // die Fusszeile seiner eigenen Startseite – keine zentrale Namenstabelle.
+    assert.match(chrome.footer, new RegExp(escapeRegExp(cfg(id).legalName)), `${id} falscher Footer`);
   }
   assert.equal(siteChrome("en", "/blog?lang=en", "/blog?lang=fr", ENV("falsch")), null);
 });

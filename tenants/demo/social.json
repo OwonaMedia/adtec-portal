@@ -3,12 +3,16 @@
     "en": "Written by AI, assisted by {author}",
     "fr": "Rédigé par une IA, assisté par {author}"
   },
-  "aiNoticeReview": "demo placeholder, no review needed",
-  "authorNote": "Demo tenant (Ring 0), created 2026-12-11",
+  "aiNoticeReview": "TODO_OWNER_REVIEW (Ring 0 demo tenant, no real review)",
+  "authorNote": "TODO_OWNER_CONFIRM (Ring 0 demo tenant, no real authors)",
   "authors": [
     {
       "name": "Salomon Owona",
       "url": "https://ndasi.com"
+    },
+    {
+      "name": "Demo Director",
+      "role": "Managing director / Gérant"
     }
   ],
   "bannedWords": [],
@@ -95,7 +99,7 @@
       ]
     }
   },
-  "postingSlots": [],
+  "postingSlots": ["09:00"],
   "timezone": "Europe/Berlin",
   "tone": "Neutral demo voice. This tenant exists only to test new releases (Ring 0). Never publish anything from this tenant.",
   "topicSource": {

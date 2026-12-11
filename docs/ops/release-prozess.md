@@ -59,3 +59,9 @@ alle Mandanten nachweislich auf dem neuen Stand sind.
 Ein Release ändert Code, statische Seiten und Konfiguration aller Mandanten.
 Inhalte (Blogbeiträge, Reel-Themen und -Texte, Medien, Kundendaten) sind nie
 Teil eines Release; sie ändern sich nur über CMS und Jobs, je Mandant getrennt.
+
+## Neuer Mandant
+
+Wie ein weiterer Mandant ins System kommt (Ordner, Datenbank, Backup,
+Coolify-App, Ring-Zuordnung), steht in
+[`docs/ops/neuer-mandant.md`](neuer-mandant.md).
