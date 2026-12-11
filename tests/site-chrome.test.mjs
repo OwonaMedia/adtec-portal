@@ -49,3 +49,35 @@ test("siteChrome liest aus der Mandanten-Startseite, unbekannter Mandant null", 
   }
   assert.equal(siteChrome("en", "/blog?lang=en", "/blog?lang=fr", ENV("falsch")), null);
 });
+
+test("Blog-Kopfzeile enthält Menü-Schalter und Nav (BlogMenuToggle hat etwas zu verdrahten)", () => {
+  for (const id of ids) {
+    const chrome = extractSiteChrome(html(id), "en", "/blog?lang=en", "/blog?lang=fr");
+    assert.ok(chrome, `${id} ohne Chrome`);
+    assert.match(chrome.header, /class="menu-toggle"/, `${id} kein Menü-Schalter`);
+    assert.match(chrome.header, /id="main-nav"/, `${id} keine Nav`);
+  }
+});
+
+test("NHY-Theme: Kopfzeile auf Desktop einzeilig (kein Umbruch, kein Überstand)", () => {
+  const css = (id) => readFileSync(join(root, "tenants", id, "public", "assets", "css", "style.css"), "utf8");
+  // Die 80px-Kopfzeile aus dem NHY-Theme darf die mobile Regel
+  // (height:auto, max-width:700px) nicht schlagen, sonst läuft die
+  // aufgeklappte Nav bei schmalem Fenster über den Hero.
+  assert.equal(css("nhy").includes(".header-inner{height:80px}\n"), false, "nhy: 80px ausserhalb einer Desktop-Regel");
+  assert.match(css("nhy"), /@media\(min-width:701px\)\{\.header-inner\{height:80px;gap:24px\}/, "nhy: 80px + engerer Abstand nur auf Desktop");
+  // Desktop: Nav und Buttons umbrechen nicht (kein „Let's/talk", kein
+  // „Client/login" auf zwei Zeilen); engerer Abstand schafft Platz, damit
+  // alles in einer Zeile passt (NHY-Marke ist breiter als ADTEC).
+  assert.match(css("nhy"), /\.header-inner \.nav\{gap:18px\}/, "nhy: Nav-Abstand Desktop");
+  assert.match(css("nhy"), /\.header-inner \.header-actions\{gap:12px\}/, "nhy: Aktionen-Abstand Desktop");
+  assert.match(css("nhy"), /\.header-inner \.nav a,\.header-inner \.button\{white-space:nowrap\}/, "nhy: kein Textumbruch in Nav/Buttons");
+  assert.equal(css("adtec").includes(".header-inner{height:80px}"), false, "adtec: keine 80px-Regel");
+  assert.equal(css("adtec").includes(".header-inner .nav{"), false, "adtec: keine Desktop-Nav-Regel");
+});
+
+test("Blog-Hero-Eyebrow steht wörtlich in Versalien (beide Sprachen)", () => {
+  const page = readFileSync(join(root, "app", "blog", "page.tsx"), "utf8");
+  assert.match(page, /heroEyebrow: "THE BLOG"/, "EN-Eyebrow nicht THE BLOG");
+  assert.match(page, /heroEyebrow: "LE BLOG"/, "FR-Eyebrow nicht LE BLOG");
+});

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const COPY = {
   en: {
     title: "Blog",
-    heroEyebrow: "The blog",
+    heroEyebrow: "THE BLOG",
     heroTitle: "Building and renovation insights.",
     heroText: "Practical guides for building and renovating a home in Cameroon, published by {legal}.",
     empty: "No published articles yet.",
@@ -21,7 +21,7 @@ const COPY = {
   },
   fr: {
     title: "Blog",
-    heroEyebrow: "Le blog",
+    heroEyebrow: "LE BLOG",
     heroTitle: "Conseils de construction et de rénovation.",
     heroText: "Guides pratiques pour construire et rénover une maison au Cameroun, publiés par {legal}.",
     empty: "Aucun article publié pour le moment.",
