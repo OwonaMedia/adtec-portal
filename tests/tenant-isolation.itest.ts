@@ -20,7 +20,7 @@ function withDb(value: string, name: string): string {
 
 test("Mandant A sieht keine Zeile und keinen Wissenstext von Mandant B", { skip: skip && "nur lokale Postgres" }, async () => {
   const names = ["portal_iso_a", "portal_iso_b"] as const;
-  const admin = postgres(url, { max: 1 });
+  const admin = postgres(url, { max: 1, connect_timeout: 10 });
   const open: Array<{ end: () => Promise<unknown> }> = [];
   try {
     for (const name of names) {
@@ -35,8 +35,8 @@ test("Mandant A sieht keine Zeile und keinen Wissenstext von Mandant B", { skip:
       });
       assert.equal(r.status, 0, (r.stdout || "") + (r.stderr || ""));
     }
-    const a = postgres(withDb(url, "portal_iso_a"), { max: 1 });
-    const b = postgres(withDb(url, "portal_iso_b"), { max: 1 });
+    const a = postgres(withDb(url, "portal_iso_a"), { max: 1, connect_timeout: 10 });
+    const b = postgres(withDb(url, "portal_iso_b"), { max: 1, connect_timeout: 10 });
     open.push(a, b);
     await a`insert into users (email, name, password_hash, role) values ('iso-a@example.test', 'Fictitious A', 'x', 'client')`;
     const seen = await b`select count(*)::int n from users where email = 'iso-a@example.test'`;
@@ -55,3 +55,4 @@ test("Mandant A sieht keine Zeile und keinen Wissenstext von Mandant B", { skip:
     await admin.end();
   }
 });
+
