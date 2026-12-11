@@ -107,8 +107,8 @@ def test_normalize_maps_contract_fields(mk):
 
 
 @pytest.mark.parametrize("author,lang,hint,expected", [
-    ("Salomon Owona", "en", "clone_salomon", "clone_salomon"),
-    ("Salomon Owona", "en", "generic_tts", "clone_salomon"),     # rule is decided locally, not by the portal hint
+    ("Salomon Owona", "en", "clone_salomon", "generic_ai"),     # kein Klon mehr (11.12.2026): Hinweis wird ignoriert
+    ("Salomon Owona", "en", "generic_tts", "generic_ai"),
     ("Salomon Owona", "fr", "clone_salomon", "generic_ai"),
     ("Etuge Lovert", "en", "clone_salomon", "generic_ai"),
     ("Ronald Akwo Ghong", "fr", "clone_salomon", "generic_ai"),

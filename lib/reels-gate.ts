@@ -22,16 +22,16 @@ function tagLine(hashtags: readonly string[], shortsTag: string, youtube: boolea
 
 export function buildReelCaptions(input: {
   lang: string;
-  voiceMode: "clone_salomon" | "generic_tts";
+  voiceMode: "generic_tts";
   title: string;
   articleUrl: string;
-  notices: { clone?: string; generic: string };
+  notices: { generic: string };
   linkPhrase: string;
   hashtags: readonly string[];
   shortsTag: string;
   platforms: readonly string[];
 }): Record<string, string> {
-  const notice = input.voiceMode === "clone_salomon" ? (input.notices.clone ?? "") : input.notices.generic;
+  const notice = input.notices.generic;
   const title = input.title.trim();
   const out: Record<string, string> = {};
   for (const platform of input.platforms) {

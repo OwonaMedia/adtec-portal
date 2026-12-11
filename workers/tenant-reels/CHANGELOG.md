@@ -1,5 +1,10 @@
 # Changelog: workers/tenant-reels
 
+## 0.2.0 (2026-12-11)
+- Kein Stimmklon mehr: `clone_salomon` ist entfernt (Portal + Worker). Der Klon wurde nie gesprochen – der Worker hat NDASIs `synthesize_voice` aufgerufen, das nur generische Stimmen spricht –, aber Caption und eingebrannter Hinweis haben „Voice clone of Salomon Owona" behauptet (Beleg: ADTEC-Reel 11.12.2026, Tonspur Kokoro `af_heart`). Alte Zeilen mit `clone_salomon` werden beim Abholen abgelehnt.
+- Stimmen im NDASI-Stand (männlich): EN Kokoro `am_michael` (Apache 2.0, Default `TR_KOKORO_VOICE_EN`), FR Piper `fr_FR-upmc-medium`, Sprecher `pierre` (CC BY-SA 4.0, `TR_PIPER_MODEL_FR` + `TR_PIPER_SPEAKER_FR=1`). Engine-Reihenfolge bei `auto`: EN Kokoro zuerst, FR Piper zuerst. Der genaue Stimmen-Nachweis hängt der Worker zur Laufzeit an die Captions an.
+- Deploy-Reihenfolge (eigene Gos nötig): 1) NDASI-Deploy mit der upmc-Modelldatei (`/opt/piper/voices/fr_FR-upmc-medium.onnx`, piper-tts >= 1.5 – Tenant-Venv hat 1.8.0), 2) Worker-Code deployen + Server-Env (`TR_GENERIC_VOICE_ENGINE=auto`, `TR_PIPER_MODEL_FR`, `TR_PIPER_SPEAKER_FR=1`), 3) Portal-PR mergen. Social bleibt aus (Testmodus an, kein Live-Posten).
+
 ## 0.1.7 (2026-12-03)
 - Blog timers: adtec 07:45, nhy 08:35 Europe/Berlin. Reel timers: adtec 10:30 and 18:00, nhy 11:30 and 21:00. Installed disabled. Reel test mode stays on until REELS_TEST_MODE=0.
 

@@ -15,7 +15,6 @@ const HOUR = 60 * 60 * 1000;
 
 const notice = {
   en: {
-    clone: "Voice clone of Salomon Owona. AI images.",
     generic: "AI-generated voice. AI images.",
   },
   fr: {
@@ -23,17 +22,23 @@ const notice = {
   },
 };
 
-test("Stimme: Klon nur für Salomon Owona auf Englisch", () => {
-  assert.equal(voiceMode("Salomon Owona", "en"), "clone_salomon");
-  assert.equal(voiceMode("  Salomon Owona  ", "en"), "clone_salomon");
-  assert.equal(voiceMode("Salomon Owona", "fr"), "generic_tts");
-  assert.equal(voiceMode("Salomon Owona", "EN"), "generic_tts");
-  assert.equal(voiceMode("Salomon Owona Jr", "en"), "generic_tts");
-  for (const name of ["Etuge Lovert", "Ronald Akwo Ghong", "Managing director"]) {
-    assert.equal(voiceMode(name, "en"), "generic_tts", name);
-    assert.equal(voiceMode(name, "fr"), "generic_tts", name);
+test("Stimme: kein Klon mehr, immer eine generische KI-Stimme", () => {
+  // Der Klon-Modus ist am 11.12.2026 entfernt: Der Worker hat den Klon nie
+  // gesprochen (NDASIs synthesize_voice spricht nur generische Stimmen), die
+  // alte "clone_salomon"-Zeile hat in Caption und Hinweis falsch gelabelt.
+  for (const [name, lang] of [
+    ["Salomon Owona", "en"],
+    ["  Salomon Owona  ", "en"],
+    ["Salomon Owona", "fr"],
+    ["Salomon Owona", "EN"],
+    ["Salomon Owona Jr", "en"],
+    ["Etuge Lovert", "en"],
+    ["Ronald Akwo Ghong", "fr"],
+    ["Managing director", "en"],
+    ["", "en"],
+  ]) {
+    assert.equal(voiceMode(name, lang), "generic_tts", `${name} ${lang}`);
   }
-  assert.equal(voiceMode("", "en"), "generic_tts");
 });
 
 test("Ausleihe ist idempotent und respektiert Lease und Abstand", () => {
@@ -139,7 +144,7 @@ test("Planer setzt die Stimme und lehnt einen Klon auf Französisch ab", () => {
     authorName: "Salomon Owona",
     notices: notice.en,
   });
-  assert.equal(english.voiceMode, "clone_salomon");
+  assert.equal(english.voiceMode, "generic_tts");
   assert.equal(english.script.length <= 160, true);
   assert.match(english.script, /More on the journal/);
   assert.equal(english.scenes.scenes.filter((scene) => scene.visual.kind === "ai_still").length, 1);
@@ -157,7 +162,8 @@ test("Planer setzt die Stimme und lehnt einen Klon auf Französisch ab", () => {
   assert.equal(still.visual.prompt.includes("no people"), false);
   assert.equal(english.scenes.scenes.length, 5);
   assert.equal(english.status, "planned");
-  assert.match(english.captions.facebook, /Voice clone of Salomon Owona/);
+  assert.match(english.captions.facebook, /AI-generated voice/);
+  assert.equal(english.captions.facebook.includes("Voice clone"), false);
 
   const french = composeReel({
     ...base,

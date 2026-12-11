@@ -42,19 +42,14 @@ def test_publish_blocked_in_test_mode(tmp_path):
         publish(cfg(), tmp_path / "v.mp4", "c", "u", "t")
 
 
-def test_clone_refused_for_wrong_author(tmp_path):
-    c = cfg()
-    with pytest.raises(PermissionError):
-        voices._clone(c, "hi", tmp_path / "v.wav", "Etuge Lovert", "en")
-    with pytest.raises(PermissionError):
-        voices._clone(c, "hi", tmp_path / "v.wav", "Salomon Owona", "fr")
-
-
-def test_generic_never_calls_clone(tmp_path, monkeypatch):
-    called = []
-    monkeypatch.setattr(voices, "_clone", lambda *a, **k: called.append(1))
-    got, why = voices.synthesize(cfg(TR_GENERIC_VOICE_ENGINE="none"), decide_voice("Etuge Lovert", "en"), "Etuge Lovert", "hello", tmp_path / "v.wav")
-    assert got is None and not called and why.startswith("no_generic_engine")
+def test_no_clone_path_anymore(tmp_path):
+    # Der Klon-Modus ist am 11.12.2026 entfernt: Es gibt keine _clone-Funktion
+    # mehr, und synthesize() ruft keinen NDASI-Code mehr auf. Auch Salomon
+    # Owona auf Englisch bekommt nur eine generische KI-Stimme.
+    assert not hasattr(voices, "_clone")
+    assert decide_voice("Salomon Owona", "en").mode == "generic_ai"
+    got, why = voices.synthesize(cfg(TR_GENERIC_VOICE_ENGINE="none"), decide_voice("Salomon Owona", "en"), "Salomon Owona", "hello", tmp_path / "v.wav")
+    assert got is None and why.startswith("no_generic_engine")
 
 
 def test_quiet_window():
@@ -243,7 +238,7 @@ def test_piper_passes_speaker_and_reports_model_stem(tmp_path, monkeypatch):
     cfg = Config.from_env({"TENANT_ID": "adtec", "TR_GENERIC_VOICE_ENGINE": "piper",
                            "TR_PIPER_MODEL_FR": str(model), "TR_PIPER_BIN": "/opt/x/piper", "TR_PIPER_SPEAKER_FR": "0"})
     d = decide_voice("Etuge Lovert", "fr")
-    assert d.mode != "clone_salomon"
+    assert d.mode == "generic_ai"
     got, why = voices.synthesize(cfg, d, "Etuge Lovert", "Bonjour", tmp_path / "v.wav")
     assert got and why == "ok piper fr_FR-mls-medium speaker=0"
     assert seen["cmd"][:6] == ["/opt/x/piper", "-m", str(model), "-s", "0", "-f"]

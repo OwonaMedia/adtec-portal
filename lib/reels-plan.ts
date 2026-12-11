@@ -104,12 +104,12 @@ export function composeReel(input: {
   durationMin: number;
   durationMax: number;
   cta: string;
-  notices: { clone?: string; generic: string };
+  notices: { generic: string };
   articleText?: string;
   bodyText?: string;
   imageContext?: string;
 }): {
-  voiceMode: "clone_salomon" | "generic_tts";
+  voiceMode: "generic_tts";
   script: string;
   scenes: ReelScenePlan;
   captions: Record<string, string>;
@@ -120,7 +120,7 @@ export function composeReel(input: {
   authorRole: string | null;
 } {
   const mode = voiceMode(input.authorName, input.lang);
-  const notice = mode === "clone_salomon" ? (input.notices.clone ?? "") : input.notices.generic;
+  const notice = input.notices.generic;
   const articleUrl = `${input.siteUrl.replace(/\/$/, "")}/blog/${input.slug}?lang=${input.lang}`;
   const captions = buildReelCaptions({
     lang: input.lang,

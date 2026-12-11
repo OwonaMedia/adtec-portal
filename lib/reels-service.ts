@@ -39,8 +39,10 @@ function ms(value: unknown): number | null {
   return Number.isNaN(time) ? null : time;
 }
 
-function noticeFor(cfg: ReelsConfig, lang: "en" | "fr", mode: "clone_salomon" | "generic_tts"): string {
-  if (mode === "clone_salomon" && lang === "en") return cfg.notices.en.clone;
+// Der Hinweis nennt nur die generische KI-Stimme: Der Klon-Modus ist entfernt
+// (11.12.2026). Den genauen Stimmen-Nachweis (Kokoro/Piper + Lizenz) hängt der
+// Worker zur Laufzeit an die Captions an, wenn die Stimme wirklich gesprochen hat.
+function noticeFor(cfg: ReelsConfig, lang: "en" | "fr"): string {
   return cfg.notices[lang].generic;
 }
 
@@ -132,6 +134,8 @@ export async function claimNextReel(env: NodeJS.ProcessEnv = process.env, now = 
     if (!id) return null;
     const row = rows.find((item) => String(item.id) === id);
     const lang = String(row?.lang) === "fr" ? "fr" : "en";
+    // voiceMode() liefert seit 11.12.2026 immer generic_tts: Alte Zeilen mit
+    // voice_mode clone_salomon werden hier abgelehnt, statt mit falschem Label zu rendern.
     const legal = voiceMode(String(row?.author_name ?? ""), lang);
     if (row && legal !== row.voice_mode) {
       await tx`update reels set voice_mode = 'generic_tts', status = 'rejected',
@@ -245,7 +249,7 @@ export async function retryReel(id: string, env: NodeJS.ProcessEnv = process.env
       platform,
       lang,
       caption: String(captions[platform] ?? ""),
-      aiNotice: noticeFor(cfg, lang, mode),
+      aiNotice: noticeFor(cfg, lang),
       bannedWords: social.bannedWords,
       ownHosts: hostsFromSite(brand.siteUrl),
       articleUrl,

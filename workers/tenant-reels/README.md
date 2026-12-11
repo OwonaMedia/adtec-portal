@@ -12,10 +12,7 @@ python -m tenant_reels render-fake  --env-file ... --job fixtures/jobs/en_salomo
 ## Safety defaults
 - `REELS_TEST_MODE=1` is the default and only an explicit `0`/`false` turns it off. In test mode: no post, no public copy, no
   portal report (unless `TR_REPORT_IN_TEST_MODE=1`), FLUX off, synthetic music fallback only if owona-music is unavailable.
-- Voice (`voice_policy.py`): `clone_salomon` only if author == "Salomon Owona" AND lang == "en" (consent-gated through the NDASI code,
-  read-only import in a child process). Etuge Lovert and Ronald Akwo Ghong are never cloned. A job cannot choose the mode.
-  Otherwise a neutral AI voice (Piper CC0 model or Kokoro `ff_siwis` for FR; Kokoro EN only if `TR_KOKORO_VOICE_EN` is set after a
-  licence check). Without an engine the reel has music only and the notice reads "AI-generated content (images and music)".
+- Voice (`voice_policy.py`): kein Stimmklon mehr (entfernt 11.12.2026 – der Klon wurde nie gesprochen, NDASIs Code spricht nur generische Stimmen, das Label war falsch). Jede Stimme ist eine neutrale KI-Stimme im NDASI-Stand: EN Kokoro `am_michael` (Apache 2.0, Default `TR_KOKORO_VOICE_EN`), FR Piper `fr_FR-upmc-medium`, Sprecher `pierre` (CC BY-SA 4.0, `TR_PIPER_MODEL_FR` + `TR_PIPER_SPEAKER_FR=1`). Engine-Reihenfolge bei `auto`: EN Kokoro zuerst, FR Piper zuerst. Without an engine the reel has music only and the notice reads "AI-generated content (images and music)".
 - AI notice always burned in (first and last 3 s, verified by OCR/pixel check, otherwise the job fails);
   `is_ai_generated` and `containsSyntheticMedia` always set.
 - Forbidden voice engines (audiobook rule): F5, XTTS, Fish, Edge. Not used here.
@@ -51,11 +48,9 @@ Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (
 | TR_MUSIC_TIMEOUT, TR_MUSIC_RECENT_N, TR_MUSIC_HISTORY, TR_MUSIC_IGNORE_BUSY | no | 180 s / last 10 variants / per-tenant history / skip NDASI/OM busy windows |
 | TR_DUCK_DB, TR_VOICE_OVER_BED_LU, TR_VOICE_LEAD_S | no | duck the bed under speech (12 dB, +1 LU, 0.4 s lead) |
 | TR_ALLOW_SYNTH_MUSIC | no | allow the generated pad (default: only in test mode) |
-| TR_NDASI_PYTHON, TR_NDASI_SRC | no | read-only NDASI code for the clone voice |
 | TR_GENERIC_VOICE_ENGINE | no (auto) | auto, kokoro, piper, none |
-| TR_PIPER_MODEL_EN, TR_PIPER_MODEL_FR, TR_PIPER_BIN, TR_PIPER_SPEAKER_FR, TR_PIPER_SPEAKER_EN | optional | Piper .onnx paths; binary (default piper on PATH, use the worker venv binary in production); speaker id (default 0, required for multi-speaker MLS) |
-| TR_KOKORO_PYTHON, TR_KOKORO_MODEL, TR_KOKORO_VOICES, TR_KOKORO_VOICE_FR, TR_KOKORO_VOICE_EN | optional | Kokoro |
-| TR_CLONE_TIMEOUT | no (900) | seconds for the clone synthesis |
+| TR_PIPER_MODEL_EN, TR_PIPER_MODEL_FR, TR_PIPER_BIN, TR_PIPER_SPEAKER_FR, TR_PIPER_SPEAKER_EN | optional | Piper .onnx paths; binary (default piper on PATH, use the worker venv binary in production, piper-tts >= 1.5 für upmc); speaker id (FR: 1 = pierre, Default 0 wäre jessica) |
+| TR_KOKORO_PYTHON, TR_KOKORO_MODEL, TR_KOKORO_VOICES, TR_KOKORO_VOICE_FR, TR_KOKORO_VOICE_EN, TR_KOKORO_SCRIPT | optional | Kokoro (EN-Default `am_michael`, Apache 2.0; Script = NDASI-Kokoro-Wrapper, generisch) |
 | TR_SOCIAL_DIR | no | OM poster scripts dir |
 | FACEBOOK_PAGE_ID, FACEBOOK_PAGE_ACCESS_TOKEN, INSTAGRAM_BUSINESS_ACCOUNT_ID | live | Facebook/Instagram |
 | YT_TOKEN_FILE | live, optional | YouTube token file of this tenant |
