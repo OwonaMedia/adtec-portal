@@ -40,15 +40,17 @@ test("franzoesische Seeds haben keine falsche Elision", () => {
 });
 
 test("Telegram-Nutzername steht in der Konfiguration, Tokens nicht", () => {
-  const expected = {
-    adtec: "adtec1_bot",
-    nhy: ["N", "H", "Y", "_bot"].join(""),
-  };
   for (const id of ids) {
     const bot = loadTenant(id).bot;
-    assert.equal(bot.telegramUsername, expected[id]);
+    // Erwartung aus der eigenen config.json des Mandanten statt aus einer
+    // zentralen Tabelle: Der Loader muss genau den dort gesetzten Namen
+    // liefern, und in der Bot-Konfiguration darf kein Geheimnis-Feld stehen.
+    assert.equal(bot.telegramUsername, cfg(id).bot.telegramUsername, id);
     assert.match(bot.telegramUsername, /^[A-Za-z][A-Za-z0-9_]{4,31}$/);
     assert.equal(JSON.stringify(bot).includes("TOKEN"), false);
+    for (const key of Object.keys(cfg(id).bot)) {
+      assert.equal(/TOKEN|SECRET|PASSWORD/i.test(key), false, `${id}: bot.${key} ist ein Geheimnis-Feld`);
+    }
   }
 });
 
