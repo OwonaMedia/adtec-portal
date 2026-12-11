@@ -64,7 +64,8 @@ const sample: [number, "online" | "local", string, number][] = [
 ];
 const done: Record<string, string> = {};
 for (const [idx, ch, ref, val] of sample) {
-  const r = await recordRedemption(sql, { code: codes[idx], channel: ch, orderRef: ref, valueXaf: val, userId: ch === "local" ? staff : null });
+  // Gewinn als Beispiel mit 40 % des Auftragswerts angesetzt; die Provision folgt dem Gewinn, nicht dem Wert.
+  const r = await recordRedemption(sql, { code: codes[idx], channel: ch, orderRef: ref, valueXaf: val, profitXaf: Math.round(val * 0.4), userId: ch === "local" ? staff : null });
   if (r.ok) done[ref] = r.redemptionId;
 }
 await reverseRedemption(sql, { redemptionId: done["INV-2026-043"], reason: "Testfall: falsche Rechnungsnummer", userId: staff });
