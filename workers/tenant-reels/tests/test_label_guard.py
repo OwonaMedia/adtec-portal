@@ -1,4 +1,4 @@
-"""LABEL_GUARD OCR robustness (fix for the NHY false negative, job b25ec731, 2026-12-12).
+"""LABEL_GUARD OCR robustness (fix for the tenant false negative, job b25ec731, 2026-12-12).
 
 Pure unit tests for the matching helpers in render.py - no ffmpeg/tesseract needed.
 The real-video regression lives in the rollout evidence, not in CI: the failed job's
