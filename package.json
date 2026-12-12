@@ -9,7 +9,8 @@
     "start": "next start",
     "test": "TENANT_ID=${TENANT_ID:-adtec} node scripts/prepare-tenant.mjs && TENANT_ID=${TENANT_ID:-adtec} tsx --test tests/*.test.mjs",
     "test:db": "TENANT_ID=${TENANT_ID:-adtec} tsx --test tests/*.itest.ts",
-    "seed:test": "tsx scripts/seed-test.ts"
+    "seed:test": "tsx scripts/seed-test.ts",
+    "release:train": "node scripts/release-train/cli.mjs"
   },
   "dependencies": {
     "next": "^15.1.0",
