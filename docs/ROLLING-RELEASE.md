@@ -1,6 +1,15 @@
 # Rolling Release – Klassifizierung und Ring-Automatisierung
 
-Stand: 12.12.2026 · Teil 1 (Klassifizierung im Repo). Der serverseitige Release-Runner
+Stand: 12.12.2026 · Teil 1 (Klassifizierung im Repo).
+
+> **Status Classify-Workflow:** `.github/workflows/classify.yml` konnte NICHT per API eingespielt werden –
+> der Muse-GitHub-App fehlt die `workflows`-Berechtigung (GitHub-API: 403 "Resource not accessible by integration").
+> Der vollstaendige, gepruefte Workflow steht im Anhang A. Aktivierung = eine Datei
+> `.github/workflows/classify.yml` mit genau diesem Inhalt anlegen (Web-UI durch Firmin oder
+> App-Berechtigung `workflows` erteilen und Datei per API nachreichen). Bis dahin laufen
+> Labeler, Klassifizierungs-Skript und Migrations-Linter bereits als Code im Repo, aber noch nicht als CI-Gate.
+
+Der serverseitige Release-Runner
 (Ring-Deploys per Coolify-Webhook) ist Teil 2 und noch nicht gebaut – bis dahin gelten
 die Ring-Regeln hier als Ablauf-Vorgabe fuer den manuellen Deploy nach Merge-Go.
 
@@ -86,3 +95,103 @@ Commit-Stand, Ring-Zeiten, Gesundheits-Ergebnis.
 - Coolify-Auto-Deploy/Webhooks je Mandanten-App (Demo, ADTEC, NHY) statt Redeploy von Hand.
 - `/health` liefert bereits App- + Schema-Version (Stand 0028) – der Runner pollt sie als Gate.
 - Automatisches Lauf-Protokoll (Commit, Ring-Zeiten, Gesundheit) in die Projektkarte/Changelog.
+
+## Anhang A: Classify-Workflow (`.github/workflows/classify.yml`, noch nicht aktiv – s. Status oben)
+
+```yaml
+name: classify
+
+# WICHTIG: Dieser Workflow laeuft IMMER (kein workflow-level paths:-Filter!).
+# Ein Required Check, dessen Workflow per paths-Filter aussetzt, bleibt sonst
+# ewig "pending" und blockiert jeden Merge (GitHub-Falle, s. docs/ROLLING-RELEASE.md).
+# Die Auswahl laeuft stattdessen ueber Job-level if: + ein Aggregat-Check ci-gate (if: always()).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  labeler:
+    name: Labels setzen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v5
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+  classify:
+    name: Klasse bestimmen
+    runs-on: ubuntu-latest
+    outputs:
+      class: ${{ steps.classify.outputs.class }}
+      tenants: ${{ steps.classify.outputs.tenants }}
+      has_migrations: ${{ steps.classify.outputs.has_migrations }}
+      has_platform: ${{ steps.classify.outputs.has_platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Diff gegen Basis bestimmen
+        id: diff
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          git diff --name-only "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          echo "Geaenderte Dateien:"; cat changed.txt
+      - name: Klassifizieren
+        id: classify
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: node scripts/classify-changes.mjs $(cat changed.txt)
+      - name: Zusammenfassung
+        if: always()
+        run: |
+          {
+            echo "## Release-Train-Klassifizierung"
+            echo ""
+            echo "- Klasse: **${{ steps.classify.outputs.class }}**"
+            echo "- Mandanten (tenants/): ${{ steps.classify.outputs.tenants }}"
+            echo "- Migrationen enthalten: ${{ steps.classify.outputs.has_migrations }}"
+            echo "- Plattform-Pfade enthalten: ${{ steps.classify.outputs.has_platform }}"
+            echo ""
+            echo "Routing + Gates: docs/ROLLING-RELEASE.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  migration-lint:
+    name: Migrations-Linter (expand-only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Nur neue/geaenderte Migrationen pruefen
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          git diff --name-only --diff-filter=AM "origin/${{ github.base_ref }}...HEAD" > changed.txt
+          node scripts/check-migrations.mjs $(cat changed.txt)
+
+  ci-gate:
+    name: ci-gate
+    needs: [classify, migration-lint]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ergebnis zusammenfuehren
+        run: |
+          echo "classify:       ${{ needs.classify.result }} (Klasse: ${{ needs.classify.outputs.class }})"
+          echo "migration-lint: ${{ needs.migration-lint.result }}"
+          if [ "${{ needs.classify.result }}" != "success" ] || [ "${{ needs.migration-lint.result }}" != "success" ]; then
+            echo "::error::ci-gate ROT: Klassifizierung blockiert (z. B. mixed-PR) oder Migrations-Linter fehlgeschlagen. Details in den Jobs oben + docs/ROLLING-RELEASE.md"
+            exit 1
+          fi
+          echo "ci-gate GRUEN – Klasse: ${{ needs.classify.outputs.class }}"
+```
