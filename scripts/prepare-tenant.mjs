@@ -7,7 +7,8 @@ import { readTenantId } from "./tenant-id.mjs";
 export const GENERATED_PUBLIC = [
   "about.html", "assets", "blog", "blog.html", "contact.html", "faq.html",
   "favicon.ico", "icon-192.png", "icon-512.png", "impressum.html", "index.html",
-  "portfolio.html", "robots.txt", "services.html", "sitemap.xml",
+  "portfolio.html", "privacy-fr.html", "privacy.html", "robots.txt",
+  "services.html", "sitemap.xml",
 ];
 
 export function prepareTenant(env = process.env, cwd = process.cwd()) {
