@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-12 – DB-Härtung v2: Timeout 5 s + ein Retry (ersetzt #28)
+
+- Was: `connect_timeout` 10 s → 5 s, neuer Helper `withDbRetry` (genau ein Retry, 500 ms, nur bei Verbindungsfehlern), angewandt nur auf `listPublished()`. Dazu 4 Unit-Tests. Frischer Neuansatz von PR #28 auf dem aktuellen Main; der erklärende Kommentar ist jetzt neutral formuliert (kein Mandantenname, keine Server-IP).
+- Warum: Ein stockender Verbindungsaufbau zur Tenant-DB (CONNECT_TIMEOUT, 11.12.) ließ das Blog-Lade-Skeleton stehen statt der Fehlermeldung. Die rote CI von #28 ist aufgeklärt: Der Kommentar von #28 selbst nannte einen Mandantennamen in `lib/db.ts` und brach damit den tenant-core-Test („Kerncode enthält keine Mandantennamen", Treffer `lib/db.ts:NHY`, lokal nachgestellt: alter Head 109/110, alte Basis grün, Retry-Tests 4/4 grün).
+- Wo: `lib/db.ts`, `lib/blog-read.ts`, `tests/db-retry.test.mjs`, `docs/ops/CHANGELOG-agents.md`.
+- Backup: Keine Datenbank, kein DNS, kein Server angefasst.
+- Freigabe: Firmin, 12.12.2026 21:29 („Beide PRs frisch neu aufsetzen (#81 + #28)") – nur PR-Bau, kein Merge/Deploy.
+- Status: Pull Request offen, nicht gemergt. Lokale Tests: 138/139 (einziger Fehler vorbestehend aus #46, Worker-Dateien mit Mandantenname; Baseline Main 134/135).
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/48
+
 ## 2026-12-03 – Mandanteninhalt, Zeiten, Nummern, Reels
 
 - Was: Blog und Bildunterschriften nennen den Firmennamen aus der Konfiguration. Fehlt er, oder ist die französische Elision falsch, wird einmal neu angefragt. `imageContext` setzt den Kamerun-Kontext für Cloudflare-Bilder. Die systemd-Drop-ins und das Crontab-Beispiel stehen auf Blog 07:45 (adtec) und 08:35 (nhy), Reels 10:30 und 18:00 (adtec) sowie 11:30 und 21:00 (nhy), `Europe/Berlin`. Die Reel-Timer bleiben deaktiviert und im Testmodus. Die Autorenliste ist `confirmed 2026-12-03`, der Reel-Hinweiswortlaut `approved 2026-12-03`. Neue nhy-Kundennummern beginnen mit dem Präfix aus der Konfiguration, alte `ADT`-Nummern bleiben gültig. Ein veröffentlichter Artikel legt eine Reel-Zeile an. Die Blogseite zeigt das Video. YouTube und TikTok in der Warteschlange übernehmen die Datei. `docs/TENANT-SYSTEM-PROMPT.md` beschreibt den Kern. README und HANDOFF nennen nicht mehr Limbewood.
