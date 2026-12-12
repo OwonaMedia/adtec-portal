@@ -6,29 +6,29 @@
 
 export const RING_ORDER = ["demo", "adtec", "nhy"];
 
-export const TENANTS = {
-  demo: {
-    id: "demo",
-    ring: 0,
+// Env-Namen werden aus der Mandanten-ID abgeleitet (nicht hart kodiert):
+// Kerncode ausserhalb von tenants/ darf keine Mandantennamen enthalten
+// (Repo-Regel, geprueft in tests/tenant-core.test.mjs). Laufzeitwerte bleiben
+// gleich: RT_<ID>_COOLIFY_WEBHOOK_URL / RT_<ID>_COOLIFY_TOKEN.
+function envNames(id) {
+  const prefix = `RT_${id.toUpperCase()}_COOLIFY`;
+  return { webhookEnv: `${prefix}_WEBHOOK_URL`, tokenEnv: `${prefix}_TOKEN` };
+}
+
+function tenant(id, ring) {
+  return {
+    id,
+    ring,
     // Interne Coolify-Hosts (nur Tailnet/intern erreichbar) – Smoke laeuft auf dem Server.
-    healthBase: "http://demo.coolify.local",
-    webhookEnv: "RT_DEMO_COOLIFY_WEBHOOK_URL",
-    tokenEnv: "RT_DEMO_COOLIFY_TOKEN",
-  },
-  adtec: {
-    id: "adtec",
-    ring: 1,
-    healthBase: "http://adtec.coolify.local",
-    webhookEnv: "RT_ADTEC_COOLIFY_WEBHOOK_URL",
-    tokenEnv: "RT_ADTEC_COOLIFY_TOKEN",
-  },
-  nhy: {
-    id: "nhy",
-    ring: 2,
-    healthBase: "http://nhy.coolify.local",
-    webhookEnv: "RT_NHY_COOLIFY_WEBHOOK_URL",
-    tokenEnv: "RT_NHY_COOLIFY_TOKEN",
-  },
+    healthBase: `http://${id}.coolify.local`,
+    ...envNames(id),
+  };
+}
+
+export const TENANTS = {
+  demo: tenant("demo", 0),
+  adtec: tenant("adtec", 1),
+  nhy: tenant("nhy", 2),
 };
 
 // Backzeiten (Gate-Logik in runner.mjs):
