@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseStop, normalizePhone, commissionXaf, csvCell, toCsv, generateTrackingCode, maskPhone, isMonth } from "../lib/codes-core.ts";
+import { parseStop, normalizePhone, commissionXaf, redemptionCommission, discountAmountXaf, discountLabel, csvCell, toCsv, generateTrackingCode, maskPhone, isMonth } from "../lib/codes-core.ts";
 import { MATRIX } from "../lib/roles.ts";
 
 test("STOP-Befehle in allen Sprachen, Gross-/Kleinschreibung und Leerzeichen toleriert", () => {
@@ -21,6 +21,26 @@ test("Provision: ohne Satz kein Betrag, sonst gerundet", () => {
   assert.equal(commissionXaf(10000, null), null);
   assert.equal(commissionXaf(10001, 10), 1000);
   assert.equal(commissionXaf(10000, 0), 0);
+});
+
+test("Provision der Einloesung: Basis ist der Gewinn (30 %), nicht der Auftragswert; Rundung; fehlender Gewinn = leer", () => {
+  assert.equal(redemptionCommission(200000, 30), 60000);
+  assert.equal(redemptionCommission(33333, 30), 10000); // 9 999,90 -> 10 000
+  assert.equal(redemptionCommission(1, 30), 0); // 0,30 -> 0
+  assert.equal(redemptionCommission(0, 30), 0);
+  assert.equal(redemptionCommission(null, 30), null, "ohne Gewinn keine Provision, aber kein Fehler");
+  assert.equal(redemptionCommission(200000, null), null, "ohne Satz kein Betrag");
+});
+
+test("Kundenrabatt: fester Betrag (5000 XAF) hat Vorrang vor dem Prozentsatz", () => {
+  assert.equal(discountAmountXaf(200000, 5000, 10), 5000);
+  assert.equal(discountAmountXaf(200000, null, 10), 20000);
+  assert.equal(discountAmountXaf(200001, null, 10), 20000); // gerundet
+  assert.equal(discountAmountXaf(200000, null, null), null);
+  assert.equal(discountLabel(5000, 10), "5000 XAF");
+  assert.equal(discountLabel(5000, null), "5000 XAF");
+  assert.equal(discountLabel(null, 10), "10%");
+  assert.equal(discountLabel(null, null), null);
 });
 
 test("CSV schuetzt vor Formel-Injektion und maskiert Trennzeichen", () => {

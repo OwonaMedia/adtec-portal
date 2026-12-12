@@ -3,6 +3,7 @@ import type { Sql } from "postgres";
 import { levelFor } from "./roles";
 import { isCustomerNo, matchKnowledge, parseCmd, permitReviewEnd, type ALang } from "./assistant-core";
 import { audit, type Chan } from "./codes-service";
+import { discountLabel } from "./codes-core";
 import { tenant } from "./tenant";
 
 const brand = tenant();
@@ -192,10 +193,13 @@ async function clientData(sql: Sql, u: { id: string; role: string }, cmd: string
   }
   const ph = (await sql`select phone from users where id = ${u.id}`)[0]?.phone;
   if (!ph) return C.noPhone;
-  const k = await sql`select c.code, c.expires_at, k.discount_percent,
+  const k = await sql`select c.code, c.expires_at, k.discount_percent, k.discount_xaf,
       exists (select 1 from redemptions r where r.code_id = c.id and not exists (select 1 from redemption_reversals v where v.redemption_id = r.id)) as redeemed
     from codes c join leads l on l.id = c.lead_id join campaigns k on k.id = c.campaign_id where l.phone = ${ph} and c.status = 'active'`;
-  return k.length ? k.map((x) => `${C.code} ${x.code}${x.discount_percent !== null ? ` (${x.discount_percent}%)` : ""} – ${x.redeemed ? C.redeemed : `${C.exp} ${day(x.expires_at)}`}`).join("\n") : C.none;
+  return k.length ? k.map((x) => {
+    const disc = discountLabel(x.discount_xaf === null ? null : Number(x.discount_xaf), x.discount_percent === null ? null : Number(x.discount_percent));
+    return `${C.code} ${x.code}${disc ? ` (${disc})` : ""} – ${x.redeemed ? C.redeemed : `${C.exp} ${day(x.expires_at)}`}`;
+  }).join("\n") : C.none;
 }
 
 // Antwort auf eine normale Nachricht. Gibt null zurueck, wenn nicht geantwortet werden soll.

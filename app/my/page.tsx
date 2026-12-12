@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { levelFor } from "@/lib/roles";
 import { permitReviewEnd } from "@/lib/assistant-core";
+import { discountLabel } from "@/lib/codes-core";
 import { dateTime, xaf } from "@/lib/format";
 import Shell from "@/components/Shell";
 import { addAppointment, addDoc, addMilestone, saveBilling, saveClientPhone, saveMediaConsent, savePermit, saveProject, withdrawOwnMedia } from "./actions";
@@ -65,7 +66,7 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<{
   const appts = await sql`select * from client_appointments where user_id = ${uid} and starts_at > now() - interval '1 day' order by starts_at`;
   const docs = await sql`select * from client_docs where user_id = ${uid} order by created_at desc`;
   const phone = (await sql`select phone from users where id = ${uid}`)[0]?.phone as string | null;
-  const codes = phone ? await sql`select c.code, c.expires_at, k.name, k.discount_percent,
+  const codes = phone ? await sql`select c.code, c.expires_at, k.name, k.discount_percent, k.discount_xaf,
       exists (select 1 from redemptions r where r.code_id = c.id and not exists (select 1 from redemption_reversals v where v.redemption_id = r.id)) as redeemed
     from codes c join leads l on l.id = c.lead_id join campaigns k on k.id = c.campaign_id where l.phone = ${phone} and c.status = 'active'` : [];
   const day = (d: unknown) => (d ? new Date(d as string).toISOString().slice(0, 10) : "");
@@ -176,9 +177,12 @@ export default async function MyPage({ searchParams }: { searchParams: Promise<{
       )}
 
       <h2>{T.codes}</h2>
-      {codes.length === 0 ? <p className="muted">{T.none}</p> : codes.map((c) => (
-        <div className="card" key={c.code}><strong>{c.code}</strong> · {c.name}{c.discount_percent !== null ? ` · ${c.discount_percent}%` : ""} · {c.redeemed ? T.redeemed : T.active} · {T.exp} {day(c.expires_at)}</div>
-      ))}
+      {codes.length === 0 ? <p className="muted">{T.none}</p> : codes.map((c) => {
+        const disc = discountLabel(c.discount_xaf === null ? null : Number(c.discount_xaf), c.discount_percent === null ? null : Number(c.discount_percent));
+        return (
+        <div className="card" key={c.code}><strong>{c.code}</strong> · {c.name}{disc ? ` · ${disc}` : ""} · {c.redeemed ? T.redeemed : T.active} · {T.exp} {day(c.expires_at)}</div>
+        );
+      })}
       {edit && (
         <form action={saveClientPhone} className="card"><input type="hidden" name="u" value={uid} />
           <input name="phone" defaultValue={phone ?? ""} placeholder={T.phone} /> <button>{T.save}</button></form>

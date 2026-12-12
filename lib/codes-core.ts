@@ -44,6 +44,27 @@ export function commissionXaf(value: number, percent: number | null): number | n
   return Math.round((value * percent) / 100);
 }
 
+// Provision einer Einloesung: der Satz gilt fuer den GEWINN der Bestellung, nicht fuer ihren Auftragswert.
+// Ohne erfassten Gewinn ist die Provision nicht berechenbar: Betrag bleibt leer (null), kein Fehler.
+export function redemptionCommission(profitXaf: number | null, percent: number | null): number | null {
+  if (profitXaf === null || Number.isNaN(profitXaf)) return null;
+  return commissionXaf(profitXaf, percent);
+}
+
+// Kundenrabatt einer Kampagne als Betrag zu einem Auftragswert: ein fester Betrag (discount_xaf)
+// hat Vorrang vor dem Prozentsatz; ohne beides gibt es keinen Rabatt (null).
+export function discountAmountXaf(orderValueXaf: number, discountXaf: number | null, discountPercent: number | null): number | null {
+  if (discountXaf !== null && !Number.isNaN(discountXaf)) return discountXaf;
+  return commissionXaf(orderValueXaf, discountPercent);
+}
+
+// Kurzer Ausweis des Kundenrabatts (Kundenansicht/Chat): "5000 XAF" beim Festbetrag, sonst "10%", sonst null.
+export function discountLabel(discountXaf: number | null, discountPercent: number | null): string | null {
+  if (discountXaf !== null && !Number.isNaN(discountXaf)) return `${discountXaf} XAF`;
+  if (discountPercent !== null && !Number.isNaN(discountPercent)) return `${discountPercent}%`;
+  return null;
+}
+
 // Schutz vor Formel-Injektion in Excel/CSV.
 export function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? "" : String(v);

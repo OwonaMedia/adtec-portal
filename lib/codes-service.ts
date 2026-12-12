@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import type { Sql } from "postgres";
 import {
-  normalizePhone, OTP_MAX_ATTEMPTS, OTP_MAX_SENDS_PER_HOUR, OTP_TTL_MIN, commissionXaf, generateOtp, generateTrackingCode,
-  normalizeCode, type StopScope,
+  normalizePhone, OTP_MAX_ATTEMPTS, OTP_MAX_SENDS_PER_HOUR, OTP_TTL_MIN, generateOtp, generateTrackingCode,
+  normalizeCode, redemptionCommission, type StopScope,
 } from "./codes-core";
 import { newToken } from "./crypto";
 
@@ -218,8 +218,11 @@ export type RedeemResult =
   | { ok: true; redemptionId: string; commissionXaf: number | null; duplicate: boolean }
   | { ok: false; error: "unknown_code" | "inactive" | "expired" | "already_redeemed" | "order_ref_used" };
 
+// profitXaf = Gewinn der Bestellung, bei der Einloesung erfasst (Personal bzw. Bestellsystem).
+// Die Provision ist commission_percent % des Gewinns, nicht des Auftragswerts. Ohne Gewinn (null)
+// bleibt der Provisionsbetrag leer – die Einloesung selbst ist trotzdem gueltig (Abwaertskompatibilitaet).
 export async function recordRedemption(
-  sql: Sql, a: { code: string; channel: "online" | "local"; orderRef: string; valueXaf: number; userId: string | null },
+  sql: Sql, a: { code: string; channel: "online" | "local"; orderRef: string; valueXaf: number; profitXaf: number | null; userId: string | null },
 ): Promise<RedeemResult> {
   return sql.begin(async (tx) => {
     const c = await tx`select c.id, c.status, c.expires_at, l.phone, l.verified_at, l.telegram_chat_id, l.messenger_psid, k.commission_percent
@@ -238,12 +241,13 @@ export async function recordRedemption(
       and not exists (select 1 from redemption_reversals v where v.redemption_id = r.id)`;
     if (open.length) return { ok: false, error: "already_redeemed" } as const;
     const pct = c[0].commission_percent === null ? null : Number(c[0].commission_percent);
-    const comm = commissionXaf(a.valueXaf, pct);
-    const r = await tx`insert into redemptions (code_id, channel, order_ref, order_value_xaf, commission_percent, commission_xaf, recorded_by)
-      values (${c[0].id}, ${a.channel}, ${a.orderRef}, ${a.valueXaf}, ${pct}, ${comm}, ${a.userId}) returning id`;
+    const profit = a.profitXaf === null || a.profitXaf === undefined ? null : a.profitXaf;
+    const comm = redemptionCommission(profit, pct);
+    const r = await tx`insert into redemptions (code_id, channel, order_ref, order_value_xaf, profit_xaf, commission_percent, commission_xaf, recorded_by)
+      values (${c[0].id}, ${a.channel}, ${a.orderRef}, ${a.valueXaf}, ${profit}, ${pct}, ${comm}, ${a.userId}) returning id`;
     await enqueue(tx as unknown as Sql, c[0].phone, "redemption_notice",
       `Your code was redeemed for an order of ${a.valueXaf} XAF (ref ${a.orderRef}). If this is wrong, contact [CONTACT_PLACEHOLDER].`, destOf(c[0]));
-    await audit(tx as unknown as Sql, a.userId ?? "api", "redeemed", String(r[0].id), { channel: a.channel, value: a.valueXaf });
+    await audit(tx as unknown as Sql, a.userId ?? "api", "redeemed", String(r[0].id), { channel: a.channel, value: a.valueXaf, profit });
     return { ok: true, redemptionId: r[0].id, commissionXaf: comm, duplicate: false } as const;
   });
 }
@@ -256,7 +260,8 @@ export async function reverseRedemption(sql: Sql, a: { redemptionId: string; rea
 }
 
 export async function monthlyReport(sql: Sql, month: string) {
-  return sql`select r.created_at, k.name as campaign, c.code, r.channel, r.order_ref, r.order_value_xaf,
+  return sql`select r.created_at, k.name as campaign, c.code, r.channel, r.order_ref, r.order_value_xaf, r.profit_xaf,
+      k.discount_xaf, k.discount_percent,
       r.commission_percent, r.commission_xaf, v.reason as reversal_reason, v.created_at as reversed_at
     from redemptions r
     join codes c on c.id = r.code_id join campaigns k on k.id = c.campaign_id
