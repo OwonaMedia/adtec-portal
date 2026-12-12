@@ -5,6 +5,7 @@ import json
 import shutil
 import subprocess
 import textwrap
+import unicodedata
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
@@ -124,21 +125,86 @@ def extract_frame(video: Path, t: float, dest: Path) -> Path:
     return dest
 
 
+def _normalize(text: str) -> str:
+    """Lowercase and strip accents (NFKD), so OCR accent loss still matches the label text.
+
+    Tesseract without the French language data reads 'générée' as 'generee'; normalising
+    BOTH the expected words and the OCR output makes the comparison accent-insensitive
+    without weakening it: a notice that is not in the picture still yields 0 hits.
+    """
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+def _label_words(label: str) -> List[str]:
+    toks = label.replace("(", " ").replace(")", " ").replace("'s", "").split()
+    words: List[str] = []
+    for tok in toks:
+        w = _normalize(tok)
+        if len(w) >= 4 and w not in words:
+            words.append(w)
+        # OCR usually splits hyphenated compounds ('AI-generated' -> 'ai generated'),
+        # so the parts count as check words too - they are just as label-specific.
+        for part in w.split("-"):
+            if len(part) >= 4 and part not in words:
+                words.append(part)
+    return words
+
+
+def _count_hits(words: Sequence[str], ocr_text: str) -> int:
+    txt = _normalize(ocr_text)
+    return sum(1 for w in words if w in txt)
+
+
+_FR_MARKERS = ("voix", "contenu", "musique", "genere")
+_LANG_CACHE: Optional[List[str]] = None
+
+
+def _tesseract_langs() -> List[str]:
+    global _LANG_CACHE
+    if _LANG_CACHE is None:
+        try:
+            r = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=30)
+            _LANG_CACHE = [ln.strip() for ln in (r.stdout or "").splitlines()[1:] if ln.strip()]
+        except Exception:
+            _LANG_CACHE = []
+    return _LANG_CACHE
+
+
+def _ocr_lang(label: str, available: Optional[Sequence[str]] = None) -> str:
+    """Tesseract language(s) for the label: French labels use fra+eng when the fra data is installed."""
+    langs = set(available) if available is not None else set(_tesseract_langs())
+    if "fra" in langs and any(m in _normalize(label) for m in _FR_MARKERS):
+        return "fra+eng"
+    return "eng"
+
+
 def verify_label(video: Path, label: str, workdir: Path) -> Dict:
     """Proof that the AI notice is burned into the picture at t=1 s and near the end (OCR, pixel check as fallback)."""
     res = {"ok": False, "method": None, "frames": {}}
     dur = probe(video)["duration"]
-    words = [w.lower() for w in label.replace("(", " ").replace(")", " ").replace("'s", "").split() if len(w) >= 4]
+    words = _label_words(label)
+    lang = _ocr_lang(label)
     for name, t in (("start", 1.0), ("end", dur - 1.5)):
         fr = extract_frame(video, t, workdir / f"label_{name}.png")
         crop = workdir / f"label_{name}_crop.png"
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"crop={W}:260:0:220,scale=iw*2:ih*2", str(crop)],
                        check=True, capture_output=True, timeout=60)
         if shutil.which("tesseract"):
-            r = subprocess.run(["tesseract", str(crop), "-", "--psm", "6"], capture_output=True, text=True, timeout=60)
-            txt = (r.stdout or "").lower()
-            hit = sum(1 for w in words if w in txt)
+            # Two magnifications (2x + 3x), best reading counts: Tesseract's yield on the
+            # small label type is scale-sensitive over bright stock textures shining
+            # through the plate (evidence: NHY job b25ec731 - FR end frame only reads at
+            # 3x, the EN label on the same texture only at 2x). A missing notice scores
+            # 0 at both magnifications, so the guard keeps its strength.
+            crop3 = workdir / f"label_{name}_crop3.png"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"crop={W}:260:0:220,scale=iw*3:ih*3", str(crop3)],
+                           check=True, capture_output=True, timeout=60)
+            hit = 0
+            for c in (crop, crop3):
+                r = subprocess.run(["tesseract", str(c), "-", "-l", lang, "--psm", "6"], capture_output=True, text=True, timeout=60)
+                hit = max(hit, _count_hits(words, r.stdout or ""))
             res["frames"][name] = {"words_found": hit, "words_expected": len(words)}
+            res["lang"] = lang
             res["method"] = "ocr"
             if hit < max(1, len(words) // 2):
                 return res
