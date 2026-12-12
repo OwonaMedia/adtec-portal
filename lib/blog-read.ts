@@ -62,9 +62,15 @@ export async function listPublished(): Promise<BlogRow[]> {
   const rows = await db()`select p.id, p.slug, p.lang, p.title, p.excerpt, p.cover_image_url, p.published_at,
       p.seo_title, p.seo_description, p.author_name, p.author_url, p.author_role,
       c.name_en as category_en, c.name_fr as category_fr,
-      null::text as video_url
+      r.video_url
     from blog_posts p
     left join blog_categories c on c.id = p.category_id
+    left join lateral (
+      select video_url from reels
+      where blog_post_id = p.id and video_url is not null
+      order by updated_at desc nulls last
+      limit 1
+    ) r on true
     where p.status = 'published'
     order by p.published_at desc nulls last
     limit 60`;
