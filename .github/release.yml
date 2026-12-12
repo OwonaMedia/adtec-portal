@@ -1,0 +1,28 @@
+# Automatisch generierte Release Notes, gruppiert nach Klassen-Labels
+# (gesetzt von actions/labeler, s. .github/labeler.yml; Regelwerk: docs/ROLLING-RELEASE.md).
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+  categories:
+    - title: 'Shared – gilt fuer alle Mandanten'
+      labels:
+        - shared
+    - title: 'Migrationen'
+      labels:
+        - migrations
+    - title: 'Plattform (CI, Lockfiles, Root-Config)'
+      labels:
+        - platform
+    - title: 'Nur ADTEC'
+      labels:
+        - tenant-adtec
+    - title: 'Nur NHY'
+      labels:
+        - tenant-nhy
+    - title: 'Nur Demo (Ring 0)'
+      labels:
+        - tenant-demo
+    - title: 'Sonstiges'
+      labels:
+        - '*'
