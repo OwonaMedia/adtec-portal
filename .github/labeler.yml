@@ -1,0 +1,45 @@
+# Klassen-Labels fuer die Release-Train-Klassifizierung.
+# Regelwerk: docs/ROLLING-RELEASE.md. Die Labels sind beratend –
+# durchgesetzt wird die Klasse vom Classify-Workflow (.github/workflows/classify.yml).
+# Bei einem neuen Mandanten hier EINE Zeile tenant-<id> ergaenzen
+# und denselben Namen in scripts/classify-changes.mjs (TENANT-Erkennung laeuft ueber den Pfad, kein Eintrag noetig).
+
+shared:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'app/**'
+          - 'lib/**'
+          - 'components/**'
+          - 'scripts/**'
+          - 'workers/**'
+          - 'public/**'
+          - 'tests/**'
+          - 'middleware.ts'
+
+tenant-adtec:
+  - changed-files:
+      - any-glob-to-any-file: ['tenants/adtec/**']
+
+tenant-nhy:
+  - changed-files:
+      - any-glob-to-any-file: ['tenants/nhy/**']
+
+tenant-demo:
+  - changed-files:
+      - any-glob-to-any-file: ['tenants/demo/**']
+
+migrations:
+  - changed-files:
+      - any-glob-to-any-file: ['migrations/**']
+
+platform:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/**'
+          - 'package.json'
+          - 'package-lock.json'
+          - 'Dockerfile*'
+          - 'vercel.json'
+          - 'next.config.mjs'
+          - 'tsconfig.json'
+          - '.env.example'
