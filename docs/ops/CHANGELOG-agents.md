@@ -1,14 +1,14 @@
 # Agenten-Änderungen
 
-## 2026-12-12 – DB-Härtung v2: Timeout 5 s + ein Retry (ersetzt #28)
+## 2026-12-12 – Mandantenname aus Worker-Kommentaren entfernt (CI-Fix)
 
-- Was: `connect_timeout` 10 s → 5 s, neuer Helper `withDbRetry` (genau ein Retry, 500 ms, nur bei Verbindungsfehlern), angewandt nur auf `listPublished()`. Dazu 4 Unit-Tests. Frischer Neuansatz von PR #28 auf dem aktuellen Main; der erklärende Kommentar ist jetzt neutral formuliert (kein Mandantenname, keine Server-IP).
-- Warum: Ein stockender Verbindungsaufbau zur Tenant-DB (CONNECT_TIMEOUT, 11.12.) ließ das Blog-Lade-Skeleton stehen statt der Fehlermeldung. Die rote CI von #28 ist aufgeklärt: Der Kommentar von #28 selbst nannte einen Mandantennamen in `lib/db.ts` und brach damit den tenant-core-Test („Kerncode enthält keine Mandantennamen", Treffer `lib/db.ts:NHY`, lokal nachgestellt: alter Head 109/110, alte Basis grün, Retry-Tests 4/4 grün).
-- Wo: `lib/db.ts`, `lib/blog-read.ts`, `tests/db-retry.test.mjs`, `docs/ops/CHANGELOG-agents.md`.
-- Backup: Keine Datenbank, kein DNS, kein Server angefasst.
-- Freigabe: Firmin, 12.12.2026 21:29 („Beide PRs frisch neu aufsetzen (#81 + #28)") – nur PR-Bau, kein Merge/Deploy.
-- Status: Pull Request offen, nicht gemergt. Lokale Tests: 138/139 (einziger Fehler vorbestehend aus #46, Worker-Dateien mit Mandantenname; Baseline Main 134/135).
-- PR: https://github.com/OwonaMedia/adtec-portal/pull/48
+- Was: Fünf Textstellen in `workers/tenant-reels/` neutral umformuliert: zwei Beleg-Sätze im Worker-Changelog (Einträge 0.2.2 und 0.2.3), zwei Kommentare in `tenant_reels/render.py` und die Docstring von `tests/test_label_guard.py`. Statt eines Mandantennamens steht dort jetzt „Mandanten-…" bzw. „tenant …". Nur Text und Kommentare, kein Verhalten geändert.
+- Warum: Der tenant-core-Test „Kerncode ausserhalb von tenants enthaelt keine Mandantennamen" war seit den LABEL_GUARD-PRs #46/#47 auf dem Main rot – als einziger Fehler der Suite (Baseline 134/135 in beiden Mandanten-Läufen). Dieselbe Regel hatte schon den alten PR #28 gestoppt; PR #48 erbte den roten Beleg.
+- Wo: `workers/tenant-reels/CHANGELOG.md`, `workers/tenant-reels/tenant_reels/render.py`, `workers/tenant-reels/tests/test_label_guard.py`.
+- Backup: Reine Textänderung im Repo; kein Server, keine Datenbank, keine Env angefasst. In `render.py` ist nur ein Kommentar geändert; der Worker-Sync fährt mit dem nächsten Worker-Deploy mit.
+- Freigabe: Firmin, 12.12.2026 21:47 (Hauptchat): „Kleinen CI-Fix als PR bauen" – nur PR, kein Merge, kein Deploy.
+- Status: Pull Request offen, nicht gemergt. Tests lokal: tenant-core 6/6 grün, volle Suite 135/135 in beiden TENANT_ID-Varianten (vorher 134/135), Worker-pytest 80 bestanden (Label-Guard 7).
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/49
 
 ## 2026-12-03 – Mandanteninhalt, Zeiten, Nummern, Reels
 
