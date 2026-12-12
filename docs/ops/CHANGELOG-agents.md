@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-12 – Mandantenname aus Worker-Kommentaren entfernt (CI-Fix)
+
+- Was: Fünf Textstellen in `workers/tenant-reels/` neutral umformuliert: zwei Beleg-Sätze im Worker-Changelog (Einträge 0.2.2 und 0.2.3), zwei Kommentare in `tenant_reels/render.py` und die Docstring von `tests/test_label_guard.py`. Statt eines Mandantennamens steht dort jetzt „Mandanten-…" bzw. „tenant …". Nur Text und Kommentare, kein Verhalten geändert.
+- Warum: Der tenant-core-Test „Kerncode ausserhalb von tenants enthaelt keine Mandantennamen" war seit den LABEL_GUARD-PRs #46/#47 auf dem Main rot – als einziger Fehler der Suite (Baseline 134/135 in beiden Mandanten-Läufen). Dieselbe Regel hatte schon den alten PR #28 gestoppt; PR #48 erbte den roten Beleg.
+- Wo: `workers/tenant-reels/CHANGELOG.md`, `workers/tenant-reels/tenant_reels/render.py`, `workers/tenant-reels/tests/test_label_guard.py`.
+- Backup: Reine Textänderung im Repo; kein Server, keine Datenbank, keine Env angefasst. In `render.py` ist nur ein Kommentar geändert; der Worker-Sync fährt mit dem nächsten Worker-Deploy mit.
+- Freigabe: Firmin, 12.12.2026 21:47 (Hauptchat): „Kleinen CI-Fix als PR bauen" – nur PR, kein Merge, kein Deploy.
+- Status: Pull Request offen, nicht gemergt. Tests lokal: tenant-core 6/6 grün, volle Suite 135/135 in beiden TENANT_ID-Varianten (vorher 134/135), Worker-pytest 80 bestanden (Label-Guard 7).
+- PR: https://github.com/OwonaMedia/adtec-portal/pull/49
+
 ## 2026-12-03 – Mandanteninhalt, Zeiten, Nummern, Reels
 
 - Was: Blog und Bildunterschriften nennen den Firmennamen aus der Konfiguration. Fehlt er, oder ist die französische Elision falsch, wird einmal neu angefragt. `imageContext` setzt den Kamerun-Kontext für Cloudflare-Bilder. Die systemd-Drop-ins und das Crontab-Beispiel stehen auf Blog 07:45 (adtec) und 08:35 (nhy), Reels 10:30 und 18:00 (adtec) sowie 11:30 und 21:00 (nhy), `Europe/Berlin`. Die Reel-Timer bleiben deaktiviert und im Testmodus. Die Autorenliste ist `confirmed 2026-12-03`, der Reel-Hinweiswortlaut `approved 2026-12-03`. Neue nhy-Kundennummern beginnen mit dem Präfix aus der Konfiguration, alte `ADT`-Nummern bleiben gültig. Ein veröffentlichter Artikel legt eine Reel-Zeile an. Die Blogseite zeigt das Video. YouTube und TikTok in der Warteschlange übernehmen die Datei. `docs/TENANT-SYSTEM-PROMPT.md` beschreibt den Kern. README und HANDOFF nennen nicht mehr Limbewood.
