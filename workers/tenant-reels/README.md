@@ -18,6 +18,12 @@ python -m tenant_reels render-fake  --env-file ... --job fixtures/jobs/en_salomo
 - Forbidden voice engines (audiobook rule): F5, XTTS, Fish, Edge. Not used here.
 - Quiet window 00:30-07:00 Europe/Berlin is checked in `run`.
 
+## Live hashtag lookup (publish step)
+Just before posting, `publish.py` runs `tenant_reels/hashtag_lookup.py` over each platform caption: only the hashtag line (the line consisting solely of #-tokens) may be replaced - title, link/"Link in bio" line and the AI notice stay byte-identical. The portal's own tags come first; provider tags fill up to the channel limit (facebook 3, instagram 5, tiktok 5, youtube 4 plus `#shorts` at the end). Provider tags must be hashtag-safe, topically matching and not on the built-in blocklist (`#fyp`, `#viral`, `#follow4follow`, ...). Topic terms come from the reel title plus the job's keyword/slug tokens.
+- Providers (stdlib `urllib`, 3 s timeout each, sequential): `youtube_search` is active only when `YOUTUBE_API_KEY` is set (YouTube Data API: search -> `snippet.tags` of the hits). `ig_hashtag_search` is active only when `HASHTAG_IG_SEARCH=1` AND a Facebook token + Instagram user id are configured; it needs Meta's **Instagram Public Content Access** feature (App Review + Business Verification), so it is OFF by default.
+- Cache: `hashtag_cache.json` in `TR_WORK_DIR`, key `<lang>|<topic-slug>`, TTL 24 h; a cache hit means no provider calls. A missing/corrupt cache is ignored.
+- Fallback (hard rule): any exception or timeout in the lookup keeps the original caption (`source="static"`); posting never fails because of the lookup. `publish()` returns the outcome as `hashtag_lookup` (`{platform: {"tags": [...], "source": "youtube|ig|cache|static"}}`); the worker logs it in its result - the portal result schema is unchanged.
+
 ## Job (portal -> worker)
 Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (<=160), `scenes`, `captions`, `authorName`, `blogPath`, `leaseUntil`, `branding`.
 
@@ -54,5 +60,7 @@ Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (
 | TR_SOCIAL_DIR | no | OM poster scripts dir |
 | FACEBOOK_PAGE_ID, FACEBOOK_PAGE_ACCESS_TOKEN, INSTAGRAM_BUSINESS_ACCOUNT_ID | live | Facebook/Instagram |
 | YT_TOKEN_FILE | live, optional | YouTube token file of this tenant |
+| YOUTUBE_API_KEY | optional | enables the YouTube hashtag-lookup provider (no key = provider off) |
+| HASHTAG_IG_SEARCH | no (0) | 1 = enable the IG hashtag-lookup provider (also needs FB token + IG user id; requires Meta Instagram Public Content Access) |
 | TR_COOLDOWN_HOURS | no (11) | min hours between posts |
 | TR_HTTP_TIMEOUT | no (30) | portal HTTP timeout |
