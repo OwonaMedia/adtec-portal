@@ -109,7 +109,9 @@ export default async function BlogIndex({ searchParams }: { searchParams: Promis
                 const href = `/blog/${post.slug}?lang=${post.lang}`;
                 return (
                   <article className="post-card" key={slug}>
-                    {post.coverImageUrl ? (
+                    {post.videoUrl ? (
+                      <video className="post-card-image" controls preload="metadata" src={post.videoUrl} poster={post.coverImageUrl ?? undefined} />
+                    ) : post.coverImageUrl ? (
                       <a href={href} className="post-card-image">
                         <img src={post.coverImageUrl} alt="" loading="lazy" />
                       </a>
