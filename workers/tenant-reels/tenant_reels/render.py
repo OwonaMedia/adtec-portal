@@ -188,7 +188,12 @@ def verify_label(video: Path, label: str, workdir: Path) -> Dict:
     for name, t in (("start", 1.0), ("end", dur - 1.5)):
         fr = extract_frame(video, t, workdir / f"label_{name}.png")
         crop = workdir / f"label_{name}_crop.png"
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"crop={W}:260:0:220,scale=iw*2:ih*2", str(crop)],
+        # Crop exactly the label plate (LABEL_PLATE): the notice lives entirely inside it,
+        # and the undarkened stock texture outside the plate derails Tesseract's page
+        # segmentation on bright scenes (evidence: NHY pipeline render fake-fr-paving-0003 -
+        # the full-width crop read nothing, the plate crop read the full label).
+        pcrop = f"crop={LABEL_PLATE[2]}:{LABEL_PLATE[3]}:{LABEL_PLATE[0]}:{LABEL_PLATE[1]}"
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"{pcrop},scale=iw*2:ih*2", str(crop)],
                        check=True, capture_output=True, timeout=60)
         if shutil.which("tesseract"):
             # Two magnifications (2x + 3x), best reading counts: Tesseract's yield on the
@@ -197,7 +202,7 @@ def verify_label(video: Path, label: str, workdir: Path) -> Dict:
             # 3x, the EN label on the same texture only at 2x). A missing notice scores
             # 0 at both magnifications, so the guard keeps its strength.
             crop3 = workdir / f"label_{name}_crop3.png"
-            subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"crop={W}:260:0:220,scale=iw*3:ih*3", str(crop3)],
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"{pcrop},scale=iw*3:ih*3", str(crop3)],
                            check=True, capture_output=True, timeout=60)
             hit = 0
             for c in (crop, crop3):
