@@ -13,6 +13,10 @@
       if (!element.dataset.enPlaceholder) element.dataset.enPlaceholder = element.placeholder;
       element.placeholder = french ? element.dataset.frPlaceholder : element.dataset.enPlaceholder;
     });
+    document.querySelectorAll('[data-fr-href]').forEach((element) => {
+      if (!element.dataset.enHref) element.dataset.enHref = element.getAttribute('href');
+      element.setAttribute('href', french ? element.dataset.frHref : element.dataset.enHref);
+    });
     languageButtons.forEach((button) => {
       button.setAttribute('aria-pressed', String(button.dataset.language === language));
     });
