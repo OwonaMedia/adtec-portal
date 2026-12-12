@@ -27,6 +27,13 @@ function buildBlogCsp(nonce: string): string {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${evalPart}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://images.unsplash.com",
+    // media-src: Die Reel-MP4s liegen nicht auf der Portal-Domain, sondern
+    // auf owonamedia.de (TR_PUBLIC_BASE_URL der tenant-reels). Ohne diese
+    // Zeile gilt default-src 'self' und der Browser blockiert das Video –
+    // sichtbar bleibt nur das Poster. img-src braucht die Domain nicht:
+    // Cover/Poster kommen von 'self' (/media/…), die Reel-.cover.jpg auf
+    // owonamedia.de wird nirgends als <img>/poster eingebunden.
+    "media-src 'self' https://owonamedia.de",
     "font-src 'self' data:",
     "connect-src 'self'",
     "object-src 'none'",

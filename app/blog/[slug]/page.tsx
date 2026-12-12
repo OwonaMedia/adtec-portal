@@ -82,8 +82,7 @@ export default async function BlogArticle({
             <AuthorLine name={post.authorName} url={post.authorUrl} role={post.authorRole} label={copy.author} />
             {when ? <p className="muted small"><time dateTime={post.publishedAt ?? undefined}>{when}</time></p> : null}
             {other ? <p><a href={`/blog/${slug}?lang=${other.lang}`} hrefLang={other.lang}>{copy.other}</a></p> : null}
-            {post.videoUrl ? <p><video className="cover" controls preload="metadata" src={post.videoUrl} /></p> : null}
-            {post.coverImageUrl ? <p><img className="cover" src={post.coverImageUrl} alt="" /></p> : null}
+            {post.videoUrl ? <p><video className="cover" controls preload="metadata" src={post.videoUrl} poster={post.coverImageUrl ?? undefined} /></p> : post.coverImageUrl ? <p><img className="cover" src={post.coverImageUrl} alt="" /></p> : null}
             {post.excerpt ? <p><strong>{post.excerpt}</strong></p> : null}
             <div className="prose" dangerouslySetInnerHTML={{ __html: safeHtml(body) }} />
           </div>
