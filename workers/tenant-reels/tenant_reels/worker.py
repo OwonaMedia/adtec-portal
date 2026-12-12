@@ -13,6 +13,7 @@ from typing import Any, Dict, Optional
 
 from . import media, music, publish as pub, render, speech_fit, voices
 from .config import Config
+from .hashtag_lookup import derive_topic_terms
 from .portal_client import PortalClient, PortalError
 from .quiet import in_quiet_window
 from .voice_policy import decide_voice, label_kind, label_text, platform_flags
@@ -128,8 +129,12 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             if pause_info:
                 result["voice_fit"]["pause_compression"] = pause_info
         if not cfg.test_mode:
-            pr = pub.publish(cfg, out, caps["default"], public_url, str(job.get("title") or ""), captions=caps)
+            pr = pub.publish(cfg, out, caps["default"], public_url, str(job.get("title") or ""), captions=caps,
+                             topic_terms=derive_topic_terms(str(job.get("title") or ""), job.get("keywords")), lang=lang)
             result["platform_ids"] = pr.get("platform_ids", {})
+            # Only logged in the worker result; portal_payload() does NOT
+            # forward this - the portal result schema stays unchanged.
+            result["hashtag_lookup"] = pr.get("hashtag_lookup", {})
             result["status"] = "posted" if result["platform_ids"] else "rendered"
     except pub.PublishBlocked as e:
         result["error"] = str(e)

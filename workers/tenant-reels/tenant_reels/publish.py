@@ -8,7 +8,33 @@ from pathlib import Path
 from typing import Dict
 
 from .config import Config
+from .hashtag_lookup import HashtagCache, build_providers, derive_topic_terms, enrich_caption, extract_core_tags
 from .voice_policy import platform_flags
+
+PLATFORMS = ("facebook", "instagram", "youtube", "tiktok")
+
+
+def enrich_captions(cfg: Config, caption: str, captions=None, title: str = "", topic_terms=None, lang: str = "en"):
+    """Run the live hashtag lookup per platform just before posting.
+
+    Returns (captions_dict, {"platform": {"tags": [...], "source": ...}}).
+    The lookup itself never raises (hard fallback to the original caption,
+    source="static"), so posting can never fail because of it. The info
+    dict is only logged / returned by publish(); the portal result schema
+    is unchanged.
+    """
+    caps = captions or {}
+    terms = list(topic_terms) if topic_terms else derive_topic_terms(title)
+    providers = build_providers(cfg, lang)
+    cache = HashtagCache.in_work_dir(cfg.work_dir)
+    out, info = {}, {}
+    for plat in PLATFORMS:
+        original = caps.get(plat) or caption
+        new, sinfo = enrich_caption(original, plat, terms, extract_core_tags(original), providers, cache, None, lang=lang)
+        out[plat] = new
+        info[plat] = sinfo
+    out["default"] = out.get("facebook") or caption
+    return out, info
 
 
 class PublishBlocked(RuntimeError):
@@ -37,14 +63,20 @@ def publish_env(cfg: Config, video: Path, caption: str, video_url: str, title: s
     return env
 
 
-def publish(cfg: Config, video: Path, caption: str, video_url: str, title: str, captions=None) -> Dict:
+def publish(cfg: Config, video: Path, caption: str, video_url: str, title: str, captions=None,
+            topic_terms=None, lang: str = "en") -> Dict:
     if cfg.test_mode:
         raise PublishBlocked("REELS_TEST_MODE=1: posting is disabled")
     flags = platform_flags()
-    env = publish_env(cfg, video, caption, video_url, title, captions=captions)
+    # Live hashtag lookup per platform BEFORE the poster env is built.
+    # topic_terms: title words plus the job's slug/keyword tokens, when the
+    # caller (worker.process_job) supplies them.
+    terms = list(topic_terms) if topic_terms else derive_topic_terms(title)
+    enriched, lookup_info = enrich_captions(cfg, caption, captions=captions, title=title, topic_terms=terms, lang=lang)
+    env = publish_env(cfg, video, enriched.get("facebook") or caption, video_url, title, captions=enriched)
     cwd = cfg.work_dir / "poster_state"  # the poster writes .reel_post_state.json into cwd: kept per tenant
     cwd.mkdir(parents=True, exist_ok=True)
-    out: Dict = {"platform_ids": {}, **flags}
+    out: Dict = {"platform_ids": {}, "hashtag_lookup": lookup_info, **flags}
     script = Path(cfg.social_dir) / "post_reels_fb_ig.py"
     if env.get("SKIP_FB_IG") != "1" and script.is_file():
         r = subprocess.run(["python3", str(script)], cwd=str(cwd), env=env, capture_output=True, text=True, timeout=900)

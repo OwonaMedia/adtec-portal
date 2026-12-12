@@ -82,6 +82,8 @@ class Config:
     fb_token: str = field(default="", repr=False)
     ig_user_id: str = ""
     yt_token_file: str = ""
+    youtube_api_key: str = field(default="", repr=False)  # only enables the hashtag lookup provider
+    hashtag_ig_search: bool = False  # IG hashtag lookup, default OFF (needs Meta Instagram Public Content Access)
     cooldown_hours: float = 11.0
     http_timeout: int = 30
 
@@ -149,6 +151,8 @@ class Config:
             fb_token=g("FACEBOOK_PAGE_ACCESS_TOKEN"),
             ig_user_id=g("INSTAGRAM_BUSINESS_ACCOUNT_ID"),
             yt_token_file=g("YT_TOKEN_FILE"),
+            youtube_api_key=g("YOUTUBE_API_KEY"),
+            hashtag_ig_search=truthy(e.get("HASHTAG_IG_SEARCH"), False),
             cooldown_hours=float(g("TR_COOLDOWN_HOURS", "11")),
             http_timeout=int(g("TR_HTTP_TIMEOUT", "30")),
         )
