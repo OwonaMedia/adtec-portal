@@ -2,7 +2,7 @@
   "enabledPlatforms": ["facebook", "instagram", "youtube", "linkedin", "tiktok", "pinterest"],
   "languages": ["en", "fr"],
   "tone": "Practical and calm, in the voice of ADTEC, a construction firm. Explain one building topic for a homeowner. Do not name other firms. No prices, no discounts, no medical or healing claims, and no promise about permits or dates.",
-  "hashtags": ["#Construction", "#HomeBuilding", "#Renovation", "#Toiture"],
+  "hashtags": ["#ADTECConstruction", "#Construction", "#Buea", "#Cameroon", "#Cameroun", "#HomeBuilding", "#Renovation", "#Roofing", "#Toiture", "#BTP"],
   "categories": [
     { "slug": "planning", "en": "Planning", "fr": "Planification" },
     { "slug": "structure", "en": "Structure", "fr": "Structure" },
