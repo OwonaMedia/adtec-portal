@@ -25,7 +25,7 @@ def publish_reel(**kw):
          "captions": {"facebook": "fb cap", "instagram": "ig cap", "youtube": "yt cap", "tiktok": "tt cap"},
          "authorName": "Etuge Lovert", "blogPath": "/blog/building-for-business?lang=en",
          "leaseUntil": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat().replace("+00:00", "Z"),
-         "branding": {"wordmark": "ADTEC", "cta": "Read more", "siteUrl": "https://adtec.example", "colors": {}},
+         "branding": {"wordmark": "BRANDX", "cta": "Read more", "siteUrl": "https://adtec.example", "colors": {}},
          "publishOnly": True,
          "videoUrl": "https://cdn.test/en-row-1.mp4",
          "coverUrl": "https://cdn.test/en-row-1.jpg",
@@ -109,7 +109,7 @@ def test_publish_only_skips_platforms_with_existing_ids(tmp_path, monkeypatch):
 
 
 def test_publish_only_never_posts_in_test_mode(tmp_path, monkeypatch):
-    # NHY guard: the local test mode wins over a live portal mode - no
+    # Test-mode guard (a tenant still in test mode): the local test mode wins over a live portal mode - no
     # download, no publish call, no result report (TR_REPORT_IN_TEST_MODE off).
     c = cfg(TR_WORK_DIR=str(tmp_path))  # REELS_TEST_MODE defaults to on
 
