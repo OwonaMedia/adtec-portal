@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import traceback
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -145,6 +146,58 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
     return result
 
 
+def _download(url: str, dest: Path, timeout: int = 300) -> int:
+    req = urllib.request.Request(url, headers={"User-Agent": "tenant-reels/0.1"})
+    with urllib.request.urlopen(req, timeout=timeout) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f)
+    return dest.stat().st_size
+
+
+def publish_only_job(job: Dict[str, Any], cfg: Config, *, downloader=None) -> Dict[str, Any]:
+    """Publish-only pass for an already rendered reel: download the stored
+    file and post it - never render, and never re-post a platform that
+    already has an external id. In test mode nothing is downloaded or
+    posted; the stored media is only echoed back as test_rendered."""
+    jid = safe_id(job.get("id"))
+    existing = {str(k): str(v) for k, v in (job.get("external_ids") or {}).items() if v}
+    result: Dict[str, Any] = {"id": job.get("id"), "tenant": cfg.tenant_id, "status": "failed", "error": None,
+                              "publish_only": True, **platform_flags()}
+    result.update({"video_url": str(job.get("video_url") or ""), "cover_url": str(job.get("cover_url") or ""),
+                   "duration": job.get("duration_seconds") or 0,
+                   "platform_ids": {f"{k}_id": v for k, v in existing.items()}})
+    if cfg.test_mode:
+        result["status"] = "test_rendered"
+        return result
+    wd = cfg.work_dir / "jobs" / jid
+    try:
+        if not result["video_url"]:
+            raise RuntimeError("PUBLISH_ONLY_NO_VIDEO_URL")
+        shutil.rmtree(wd, ignore_errors=True)
+        wd.mkdir(parents=True, exist_ok=True)
+        video = wd / f"{jid}.mp4"
+        size = (downloader or _download)(result["video_url"], video, max(120, cfg.http_timeout))
+        if not video.is_file() or size <= 0:
+            raise RuntimeError("PUBLISH_ONLY_DOWNLOAD_EMPTY")
+        caps = job.get("captions") if isinstance(job.get("captions"), dict) else {}
+        caps = {**caps, "default": caps.get("facebook") or caps.get("instagram") or str(job.get("caption") or "")}
+        pr = pub.publish(cfg, video, caps["default"], result["video_url"], str(job.get("title") or ""), captions=caps,
+                         topic_terms=derive_topic_terms(str(job.get("title") or ""), job.get("keywords")),
+                         lang=str(job.get("lang") or "en"), skip_platforms=frozenset(existing))
+        result["platform_ids"] = {**result["platform_ids"], **pr.get("platform_ids", {})}
+        result["hashtag_lookup"] = pr.get("hashtag_lookup", {})
+        result["skipped_platforms"] = pr.get("skipped", sorted(existing))
+        result["status"] = "posted" if pr.get("platform_ids") else "rendered"
+    except pub.PublishBlocked as e:
+        result["error"] = str(e)
+    except Exception as e:  # noqa: BLE001
+        result["error"] = f"{type(e).__name__}: {str(e)[:400]}"
+        if wd.exists():
+            (wd / "error.trace").write_text(traceback.format_exc()[-3000:])
+    if wd.exists():
+        (wd / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
 def _first_sentence(text: str, limit: int = 70) -> str:
     t = " ".join((text or "").split())
     cuts = [i + 1 for i, ch in enumerate(t[:-1]) if ch in ".?!" and t[i + 1] == " "]
@@ -167,6 +220,8 @@ def normalize_reel(reel: Dict[str, Any], cfg: Config) -> Dict[str, Any]:
                 if v:
                     break
     caps = reel.get("captions") if isinstance(reel.get("captions"), dict) else {}
+    ext = reel.get("externalIds") if isinstance(reel.get("externalIds"), dict) else {}
+    ext = {str(k): str(v) for k, v in ext.items() if isinstance(v, str) and v}
     br = reel.get("branding") if isinstance(reel.get("branding"), dict) else {}
     script = str(reel.get("script") or "")
     if br.get("wordmark"):
@@ -177,7 +232,10 @@ def normalize_reel(reel: Dict[str, Any], cfg: Config) -> Dict[str, Any]:
             "script": script, "hook": _first_sentence(script), "title": _first_sentence(script),
             "caption": str(caps.get("facebook") or caps.get("instagram") or ""), "captions": caps, "keywords": kws[:6],
             "seconds": int(sc.get("durationMax") or 0) and min(int(sc.get("durationMax")), max(30, int(sc.get("durationMin") or 30)) + 10),
-            "lease_until": reel.get("leaseUntil"), "portal_voice_hint": reel.get("voiceMode"), "blog_path": reel.get("blogPath")}
+            "lease_until": reel.get("leaseUntil"), "portal_voice_hint": reel.get("voiceMode"), "blog_path": reel.get("blogPath"),
+            "publish_only": bool(reel.get("publishOnly")), "video_url": str(reel.get("videoUrl") or ""),
+            "cover_url": str(reel.get("coverUrl") or ""), "duration_seconds": reel.get("durationSeconds"),
+            "external_ids": ext}
 
 
 def lease_remaining(job: Dict[str, Any], now: Optional[datetime] = None) -> Optional[float]:
@@ -232,6 +290,12 @@ def run_once(cfg: Config, client: Optional[PortalClient] = None, now=None) -> Di
     rem = lease_remaining(job)
     if rem is not None and rem < LEASE_MARGIN_S:
         res = {"id": job["id"], "status": "failed", "error": "LEASE_EXPIRED before render start"}
+    elif job.get("publish_only"):
+        cfg_run = dataclasses.replace(cfg, test_mode=not effective_live)   # never post unless portal=live AND local live
+        res = publish_only_job(job, cfg_run)
+        rem = lease_remaining(job)
+        if res.get("status") in ("rendered", "posted", "test_rendered") and rem is not None and rem < 0:
+            res = {**res, "status": "failed", "error": "LEASE_EXPIRED after publish (portal may have re-claimed the job)"}
     else:
         cfg_run = dataclasses.replace(cfg, test_mode=not effective_live)   # never post unless portal=live AND local live
         res = process_job(job, cfg_run, public_copy=effective_live or cfg.report_in_test_mode)
@@ -245,3 +309,4 @@ def run_once(cfg: Config, client: Optional[PortalClient] = None, now=None) -> Di
         except PortalError as e:
             res["report_error"] = str(e)
     return res
+
