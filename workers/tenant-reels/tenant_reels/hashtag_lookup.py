@@ -23,7 +23,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 # Per-channel limits for the final hashtag set. YouTube gets "#shorts" on
 # top of its limit, so a YouTube caption carries at most 5 tags in total.
-CHANNEL_LIMITS: Dict[str, int] = {"facebook": 3, "instagram": 5, "tiktok": 5, "youtube": 4}
+CHANNEL_LIMITS: Dict[str, int] = {"facebook": 3, "instagram": 5, "tiktok": 5, "youtube": 4, "threads": 1}
 DEFAULT_LIMIT = 5
 YOUTUBE_EXTRA_TAG = "#shorts"
 CACHE_TTL_SECONDS = 24 * 3600

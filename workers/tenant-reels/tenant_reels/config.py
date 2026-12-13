@@ -81,6 +81,8 @@ class Config:
     fb_page_id: str = ""
     fb_token: str = field(default="", repr=False)
     ig_user_id: str = ""
+    threads_user_id: str = ""
+    threads_token: str = field(default="", repr=False)
     yt_token_file: str = ""
     youtube_api_key: str = field(default="", repr=False)  # only enables the hashtag lookup provider
     hashtag_ig_search: bool = False  # IG hashtag lookup, default OFF (needs Meta Instagram Public Content Access)
@@ -150,6 +152,8 @@ class Config:
             fb_page_id=g("FACEBOOK_PAGE_ID"),
             fb_token=g("FACEBOOK_PAGE_ACCESS_TOKEN"),
             ig_user_id=g("INSTAGRAM_BUSINESS_ACCOUNT_ID"),
+            threads_user_id=g("THREADS_USER_ID"),
+            threads_token=g("THREADS_ACCESS_TOKEN"),
             yt_token_file=g("YT_TOKEN_FILE"),
             youtube_api_key=g("YOUTUBE_API_KEY"),
             hashtag_ig_search=truthy(e.get("HASHTAG_IG_SEARCH"), False),

@@ -9,9 +9,10 @@ from typing import Dict
 
 from .config import Config
 from .hashtag_lookup import HashtagCache, build_providers, derive_topic_terms, enrich_caption, extract_core_tags
+from .post_threads import post_threads
 from .voice_policy import platform_flags
 
-PLATFORMS = ("facebook", "instagram", "youtube", "tiktok")
+PLATFORMS = ("facebook", "instagram", "youtube", "tiktok", "threads")
 
 
 def enrich_captions(cfg: Config, caption: str, captions=None, title: str = "", topic_terms=None, lang: str = "en"):
@@ -91,4 +92,15 @@ def publish(cfg: Config, video: Path, caption: str, video_url: str, title: str, 
         r = subprocess.run(["python3", str(Path(cfg.social_dir) / "post_youtube.py")], cwd=str(cwd), env=env,
                            capture_output=True, text=True, timeout=900)
         out["youtube_rc"] = r.returncode
+    # Third channel: Threads, in-process (no poster script). post_threads
+    # never raises by contract and skips cleanly when the tenant has no
+    # Threads token; the try/except is belt-and-braces so a Threads failure
+    # can never mask the FB/IG + YouTube results already collected above.
+    try:
+        th = post_threads(cfg.threads_user_id, cfg.threads_token, video_url, enriched.get("threads") or caption)
+    except Exception as e:  # noqa: BLE001
+        th = {"status": "error", "error": f"{type(e).__name__}: {str(e)[:200]}"}
+    out["threads"] = th
+    if th.get("threads_id"):
+        out["platform_ids"]["threads_id"] = th["threads_id"]
     return out
