@@ -1,4 +1,11 @@
-"""ffmpeg render: 1080x1920, 30 fps, 30-45 s, scenes with slow pan, crossfades, hook, AI notice, end card, -14 LUFS."""
+"""ffmpeg render: 1080x1920, 30 fps, 30-45 s, HARD-CUT scenes (no crossfades,
+no pan/zoom decoration), "Salomon Warm Documentary" grade on every scene,
+accent progress bar, hook, AI notice, end card, -14 LUFS.
+
+Edit-core transfer from the Salomon Rocks V4 profile (13.12.2026): the
+xfade crossfades and the slow pan of the old build are gone - scenes are
+joined with hard cuts only and graded with the one shared chain
+(editcore.GRADE_VF)."""
 from __future__ import annotations
 
 import json
@@ -9,7 +16,10 @@ import unicodedata
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
-W, H, FPS, XFADE = 1080, 1920, 30, 0.4
+from .editcore import GRADE_VF, progress_bar_filter
+
+W, H, FPS = 1080, 1920, 30
+XFADE = 0.0   # kept for API compatibility (tests/imports): hard cuts only, no crossfade anymore
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 LABEL_SECONDS = 3.0
 HOOK_SECONDS = 4.2   # as in the NDASI/OM reels: hook lower third (bottom edge at 62 % height) for the first 4.2 s
@@ -31,8 +41,11 @@ def probe(path: Path) -> Dict[str, float]:
     d = json.loads(r.stdout)
     v = next((s for s in d["streams"] if s["codec_type"] == "video"), {})
     a = next((s for s in d["streams"] if s["codec_type"] == "audio"), {})
-    return {"width": int(v.get("width", 0)), "height": int(v.get("height", 0)), "duration": float(d["format"]["duration"]),
-            "has_audio": bool(a), "fps": eval_fps(v.get("r_frame_rate", "0/1"))}
+    fmt_dur = float(d["format"]["duration"])
+    return {"width": int(v.get("width", 0)), "height": int(v.get("height", 0)), "duration": fmt_dur,
+            "has_audio": bool(a), "fps": eval_fps(v.get("r_frame_rate", "0/1")),
+            "video_duration": float(v.get("duration") or fmt_dur),
+            "audio_duration": float(a.get("duration") or fmt_dur) if a else 0.0}
 
 
 def eval_fps(s: str) -> float:
@@ -51,6 +64,9 @@ def _wrap(text: str, width: int, lines: int) -> str:
 
 
 def scene_durations(n: int, total: float) -> List[float]:
+    """Equal fallback raster. When per-sentence TTS timings exist, the
+    caller passes sentence-based durations instead (editcore
+    .visual_scene_durations) - cuts then never land inside a sentence."""
     d = (total + (n - 1) * XFADE) / n
     return [d] * n
 
@@ -60,20 +76,18 @@ def cover_time(n: int, total: float) -> float:
     return COVER_T
 
 
-def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bool) -> str:
-    durs = scene_durations(n, total)
+def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bool,
+                 durations: Optional[Sequence[float]] = None) -> str:
+    durs = [float(d) for d in durations] if durations else scene_durations(n, total)
     parts = []
     for i, d in enumerate(durs):
-        # slight overscan + slow horizontal pan, direction alternates
-        xe = f"(iw-{W})*t/{d:.3f}" if i % 2 == 0 else f"(iw-{W})*(1-t/{d:.3f})"
+        # Static overscan crop (no pan/zoom decoration) + the one shared
+        # grade on EVERY scene, then a hard cut via concat.
         parts.append(f"[{i}:v]scale={int(W*1.12)}:{int(H*1.12)}:force_original_aspect_ratio=increase,"
-                     f"crop={W}:{H}:x='{xe}':y='(ih-{H})/2',fps={FPS},setsar=1,format=yuv420p,"
+                     f"crop={W}:{H},fps={FPS},setsar=1,format=yuv420p,{GRADE_VF},"
                      f"trim=duration={d:.3f},setpts=PTS-STARTPTS,fps={FPS}[s{i}]")
-    cur = "s0"
-    for i in range(1, n):
-        off = i * (durs[0] - XFADE)
-        parts.append(f"[{cur}][s{i}]xfade=transition=fade:duration={XFADE}:offset={off:.3f}[x{i}]")
-        cur = f"x{i}"
+    parts.append("".join(f"[s{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[cat]")
+    cur = "cat"
     box = "box=1:boxcolor=black@0.78:boxborderw=18"
     lab = (f"drawtext=fontfile={FONT}:textfile={textfiles['label']}:fontsize=40:fontcolor=white:{box}:line_spacing=8:"
            f"x=(w-text_w)/2:y=250:enable='lt(t,{LABEL_SECONDS})+gt(t,{total - LABEL_SECONDS:.3f})'")
@@ -87,12 +101,13 @@ def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bo
     end = (f"drawtext=fontfile={FONT}:textfile={textfiles['end']}:fontsize=48:fontcolor=white:{box}:line_spacing=10:"
            f"x=(w-text_w)/2:y=h*0.55:enable='gt(t,{total - LABEL_SECONDS:.3f})'")
     fo = f"fade=t=in:st=0:d=0.12,fade=t=out:st={total - 1.0:.3f}:d=1.0"
-    parts.append(f"[{cur}]{hook},{plate},{lab},{end},{fo}[vout]")
+    bar = progress_bar_filter(total)
+    parts.append(f"[{cur}]{hook},{plate},{lab},{end},{bar},{fo}[vout]")
     return ";".join(parts)
 
 
 def render(scenes: Sequence[Path], audio: Path, out: Path, *, total: float, hook: str, label: str, endcard: str,
-           workdir: Path) -> Dict:
+           workdir: Path, durations: Optional[Sequence[float]] = None) -> Dict:
     if not shutil.which("ffmpeg"):
         raise RenderError("ffmpeg missing")
     workdir.mkdir(parents=True, exist_ok=True)
@@ -102,12 +117,12 @@ def render(scenes: Sequence[Path], audio: Path, out: Path, *, total: float, hook
         p.write_text(_wrap(txt, w, ln), encoding="utf-8")
         tf[k] = p
     n = len(scenes)
-    durs = scene_durations(n, total)
+    durs = [float(d) for d in durations] if durations else scene_durations(n, total)
     args: List[str] = []
     for s, d in zip(scenes, durs):
         args += (["-stream_loop", "-1"] if Path(s).suffix.lower() in VID else ["-framerate", str(FPS), "-loop", "1"]) + ["-t", f"{d + 0.5:.3f}", "-i", str(s)]
     args += ["-i", str(audio)]
-    flt = build_filter(n, total, tf, True)
+    flt = build_filter(n, total, tf, True, durations=durs)
     flt += f";[{n}:a]atrim=duration={total:.3f},afade=t=in:st=0:d=0.05,afade=t=out:st={total - 1.5:.3f}:d=1.5,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.84,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[aout]"
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["ffmpeg", "-nostdin", "-y", *args, "-filter_complex", flt, "-map", "[vout]", "-map", "[aout]", "-t", f"{total:.3f}",

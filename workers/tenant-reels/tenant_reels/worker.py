@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import media, music, publish as pub, render, speech_fit, voices
+from . import editcore, media, music, publish as pub, render, speech_fit, voices
 from .config import Config
 from .hashtag_lookup import derive_topic_terms
 from .portal_client import PortalClient, PortalError
@@ -99,6 +99,27 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
         proof = render.verify_label(out, label, wd / "render")
         if not proof["ok"]:
             raise RuntimeError("LABEL_GUARD: AI notice not verified in the picture")
+        # Edit-core gates (Salomon V4 transfer, 13.12.2026). audio_duration_match
+        # and image_no_text are hard gates like LABEL_GUARD; motion_share is
+        # measured and reported from day one and becomes a hard gate only
+        # after the stock-video path has production evidence (see PR text) -
+        # a hard fail today would kill every reel that legitimately falls
+        # back to local/photo material. voice_music_ratio needs per-sentence
+        # timings, which the current whole-text TTS does not deliver yet
+        # (editcore carries the gate + windows helpers for that wiring step).
+        gates = []
+        g_audio = editcore.gate_audio_duration_match(p["audio_duration"], p["video_duration"])
+        gates.append({**g_audio, "enforced": True})
+        if not g_audio["ok"]:
+            raise RuntimeError(f"AUDIO_DURATION_GATE: {g_audio['detail']}")
+        ai_scene = wd / "scenes" / "scene_ai.jpg"
+        if ai_scene.is_file():
+            g_text = editcore.check_image_no_text(ai_scene, generated=True)
+            gates.append({**g_text, "enforced": True})
+            if not g_text["ok"]:
+                raise RuntimeError(f"IMAGE_NO_TEXT_GATE: {g_text['detail']}")
+        kinds = ["video" if Path(s).suffix.lower() in render.VID else "image" for s in scenes]
+        gates.append({**editcore.gate_motion_share(kinds, rr["scene_durations_s"]), "enforced": False})
         cover = render.extract_frame(out, render.cover_time(len(scenes), float(total)), wd / f"{jid}.cover.png")
         public_url = cover_url = ""
         if (not cfg.test_mode) if public_copy is None else public_copy:
@@ -116,7 +137,7 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "video_file": str(out), "cover_file": str(cover), "video_url": public_url, "cover_url": cover_url,
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
             "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
-            "scenes": mrep, "platform_ids": {}, "error": None,
+            "scenes": mrep, "editcore_gates": gates, "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})
         if voice_fit is not None:
             result["voice_fit"] = {"share": round(voice_fit["share"], 3), "speech_seconds": round(voice_fit["duration"], 2),

@@ -1,5 +1,11 @@
 # Changelog: workers/tenant-reels
 
+## 0.3.0 (2026-12-13)
+- Edit-Core-Übertragung aus dem Salomon-Rocks-V4-Qualitätsprofil (Firmins Anweisung 13.12.2026 14:53, geteilter Code → alle Mandanten): Neues Modul `tenant_reels/editcore.py` mit Satz-Timing (`build_sentence_timeline`, J-Cut 0,25 s, Satzpausen 0,35 s), Karaoke-ASS (`build_karaoke_ass`, Wort-Highlight `\kf` in Akzent 0xE8B33C), Grading-Konstante „Salomon Warm Documentary" (`GRADE_VF`) und den Gates `audio_duration_match`, `motion_share`, `voice_music_ratio`, `image_no_text`, `subtitle_sync`.
+- Render: harte Schnitte statt xfade-Überblendungen, kein Slow-Pan mehr, `GRADE_VF` auf jeder Szene, Akzent-Fortschrittsbalken; `render()`/`build_filter()` nehmen optionale Szenendauern (Satz-Timing-Verdrahtung folgt, sobald die TTS satzweise Zeiten liefert – heute wird das Skript am Stück synthetisiert).
+- Audio: Primär-Mix ist jetzt der Sidechain-Premix (Stimme vorher auf −16 LUFS/−1,0 dBTP normalisiert, echtes `sidechaincompress`-Ducking, Musik geloopt über die volle Länge, Fade-Out letzte 3 s); der bisherige gemessene Duck bleibt Fallback. Neue harte Gates im Worker: `audio_duration_match` (≤ 0,3 s) und `image_no_text` (OCR-Fehltext in der generierten Szene); `motion_share` wird gemessen und im Ergebnis berichtet (hart erst nach Produktions-Beleg des Video-Pfads). LABEL_GUARD unverändert.
+- Media: Pexels Stock-VIDEO vor Fotos, Suchbegriffe und FLUX-Prompt auf kamerunische Hauptpersonen ausgerichtet (vorher „no people"). Tests: 109/109 grün (davon 17 neu in `tests/test_editcore.py`).
+
 ## 0.2.3 (2026-12-12)
 - LABEL_GUARD, drittes Element (Folge-Fix zu 0.2.2, gleicher Auftrag): Der OCR-Ausschnitt ist jetzt exakt die Label-Platte (`LABEL_PLATE`) statt der vollen Bildbreite. Beleg aus dem Rollout: Ein echter Mandanten-Pipeline-Render mit der Pflaster-Schlussszene (Test-Job `fake-fr-paving-0003`) fiel mit 0.2.2 weiter durch – im Vollbreiten-Ausschnitt las Tesseract nichts, im Platten-Ausschnitt das volle Label (die unabgedunkelte Textur außerhalb der Platte zerlegt die Seiten-Segmentierung). Mit Platten-Ausschnitt besteht die gesamte Beleg-Batterie: Fehl-Video `b25ec731` (2/2 + 2/2), Pipeline-Render (2/2 + 2/2), alle 4 Label-Texte auf der Pflaster-Szene, Gegenprobe geschwärzt weiter 0 Treffer. Schwelle und Fail-Closed-Verhalten unverändert.
 

@@ -207,7 +207,64 @@ def _measure_lufs(path: Path, start: float = 0.0, end: float = 0.0) -> Optional[
     return val
 
 
+def build_sidechain_premix_filter(duration: float, *, lead_s: float = 0.4) -> str:
+    """Salomon V4 premix chain (edit-core transfer, 13.12.2026), pure string
+    builder so it is unit-testable:
+
+    - the voice is loudness-normalised BEFORE the mix (-16 LUFS / -1.0 dBTP),
+    - the music bed (looped by the caller to the full reel length) is ducked
+      by a REAL sidechain compressor keyed by the voice - no static level,
+    - the ducked music fades out over the last 3 s,
+    - the mix is padded/trimmed to exactly `duration` (full-length audio).
+    Input 0 = music, input 1 = voice."""
+    d = f"{duration:.3f}"
+    ms = int(round(lead_s * 1000))
+    return (
+        f"[1:a]loudnorm=I=-16:TP=-1.0:LRA=11,aresample=48000,"
+        f"aformat=sample_rates=48000:channel_layouts=stereo,"
+        f"adelay={ms}|{ms},apad=whole_dur={d},atrim=0:{d},asplit=2[vmain][vkey];"
+        f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=0:{d},volume=0.55[mraw];"
+        "[mraw][vkey]sidechaincompress=threshold=0.008:ratio=12:attack=10:release=400:makeup=1[duck];"
+        f"[duck]afade=t=out:st={max(0.0, duration - 3.0):.3f}:d={min(3.0, duration):.3f}[mus];"
+        f"[vmain][mus]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0,"
+        f"apad=whole_dur={d},atrim=0:{d},alimiter=limit=0.89:level=disabled[final]"
+    )
+
+
+def _mix_sidechain_premix(music: Path, voice: Path, dest: Path, *, duration: float,
+                          lead_s: float = 0.4) -> bool:
+    """Primary mix since the edit-core transfer: sidechain premix above.
+    The music input is stream-looped, so the bed always spans the full
+    reel length (the render's audio_duration_match gate verifies it)."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if _probe_duration(voice) <= 0.2:
+        return False
+    subprocess.run(
+        ["ffmpeg", "-nostdin", "-y", "-stream_loop", "-1", "-i", str(music), "-i", str(voice),
+         "-filter_complex", build_sidechain_premix_filter(duration, lead_s=lead_s),
+         "-map", "[final]", "-t", f"{duration:.3f}", "-ac", "2", "-ar", "48000", str(dest)],
+        check=True, capture_output=True, timeout=180)
+    return dest.is_file() and dest.stat().st_size > 1000
+
+
 def mix_voice_over_bed(music: Path, voice: Path, dest: Path, *, duration: float,
+                       duck_db: float = 12.0, voice_over_lu: float = 1.0,
+                       lead_s: float = 0.4) -> bool:
+    """Mix voice over the bed. Primary: Salomon sidechain premix (real
+    sidechaincompress ducking, voice pre-normalised to -16 LUFS, music
+    fade-out over the last 3 s, full-length bed). Fallbacks, in order:
+    the previous measured volume-expression duck, then the old quiet-bed
+    sidechain chain - a mix failure must never lose the reel."""
+    try:
+        if _mix_sidechain_premix(music, voice, dest, duration=duration, lead_s=lead_s):
+            return True
+    except Exception:
+        pass
+    return _mix_measured_duck(music, voice, dest, duration=duration,
+                              duck_db=duck_db, voice_over_lu=voice_over_lu, lead_s=lead_s)
+
+
+def _mix_measured_duck(music: Path, voice: Path, dest: Path, *, duration: float,
                        duck_db: float = 12.0, voice_over_lu: float = 1.0,
                        lead_s: float = 0.4) -> bool:
     """Duck the bed by `duck_db` in the speech window and sit the voice a little above the bed (NDASI mix)."""
