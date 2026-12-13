@@ -266,3 +266,32 @@ def test_publish_env_uses_per_platform_credited_captions(tmp_path):
     env = publish_env(Config.from_env({"TENANT_ID": "adtec"}), tmp_path / "v.mp4", caps["facebook"], "https://v", "Title", captions=caps)
     assert env["FB_DESCRIPTION"].endswith(MLS_FR_CREDIT) and env["IG_CAPTION"].startswith("instagram")
     assert env.get("SKIP_YOUTUBE") == "1" or env["YT_DESCRIPTION"].startswith("youtube")
+
+
+def test_publish_env_passes_youtube_client_credentials_only_when_set(tmp_path):
+    from tenant_reels.publish import publish_env
+    token_file = tmp_path / "yt_token.json"
+    token_file.write_text("{}")
+    video = tmp_path / "v.mp4"
+    # Token file present + credentials in the tenant env: both are passed
+    # through, so post_youtube.py can refresh the access token (~1 h life).
+    env = publish_env(cfg(YT_TOKEN_FILE=str(token_file), YT_CLIENT_ID="cid-123", YT_CLIENT_SECRET="cs-456"),
+                      video, "cap", "https://v", "Title")
+    assert env["SKIP_YOUTUBE"] == "0"
+    assert env["YT_CLIENT_ID"] == "cid-123" and env["YT_CLIENT_SECRET"] == "cs-456"
+    # Token file present, no credentials set: nothing is invented or passed.
+    env = publish_env(cfg(YT_TOKEN_FILE=str(token_file)), video, "cap", "https://v", "Title")
+    assert env["SKIP_YOUTUBE"] == "0"
+    assert "YT_CLIENT_ID" not in env and "YT_CLIENT_SECRET" not in env
+    # Only one of the two set: only that one is passed through.
+    env = publish_env(cfg(YT_TOKEN_FILE=str(token_file), YT_CLIENT_ID="cid-123"), video, "cap", "https://v", "Title")
+    assert env["YT_CLIENT_ID"] == "cid-123" and "YT_CLIENT_SECRET" not in env
+    # Credentials set but no token file: YouTube stays skipped and the
+    # credentials are not passed either.
+    env = publish_env(cfg(YT_CLIENT_ID="cid-123", YT_CLIENT_SECRET="cs-456"), video, "cap", "https://v", "Title")
+    assert env["SKIP_YOUTUBE"] == "1"
+    assert "YT_CLIENT_ID" not in env and "YT_CLIENT_SECRET" not in env
+
+
+def test_youtube_client_secret_not_in_repr():
+    assert "cs-456" not in repr(cfg(YT_CLIENT_SECRET="cs-456"))

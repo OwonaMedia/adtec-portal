@@ -84,6 +84,8 @@ class Config:
     threads_user_id: str = ""
     threads_token: str = field(default="", repr=False)
     yt_token_file: str = ""
+    yt_client_id: str = ""
+    yt_client_secret: str = field(default="", repr=False)  # OAuth client secret; post_youtube.py needs it for the token refresh
     youtube_api_key: str = field(default="", repr=False)  # only enables the hashtag lookup provider
     hashtag_ig_search: bool = False  # IG hashtag lookup, default OFF (needs Meta Instagram Public Content Access)
     cooldown_hours: float = 11.0
@@ -155,6 +157,8 @@ class Config:
             threads_user_id=g("THREADS_USER_ID"),
             threads_token=g("THREADS_ACCESS_TOKEN"),
             yt_token_file=g("YT_TOKEN_FILE"),
+            yt_client_id=g("YT_CLIENT_ID"),
+            yt_client_secret=g("YT_CLIENT_SECRET"),
             youtube_api_key=g("YOUTUBE_API_KEY"),
             hashtag_ig_search=truthy(e.get("HASHTAG_IG_SEARCH"), False),
             cooldown_hours=float(g("TR_COOLDOWN_HOURS", "11")),

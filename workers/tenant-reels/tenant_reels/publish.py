@@ -59,6 +59,14 @@ def publish_env(cfg: Config, video: Path, caption: str, video_url: str, title: s
         env.update({"YT_TOKEN_FILE": cfg.yt_token_file, "SKIP_YOUTUBE": "0", "YT_TITLE": (title + " #shorts")[:100],
                     "YT_DESCRIPTION": yt + ("\n\n" + cfg.site_url if cfg.site_url else ""),
                     "YT_CONTAINS_SYNTHETIC_MEDIA": "1"})
+        # post_youtube.py refreshes the access token itself (~1 h lifetime);
+        # without the tenant's OAuth client credentials that refresh fails.
+        # Pass them through only when the tenant env sets them: no defaults,
+        # never logged.
+        if cfg.yt_client_id:
+            env["YT_CLIENT_ID"] = cfg.yt_client_id
+        if cfg.yt_client_secret:
+            env["YT_CLIENT_SECRET"] = cfg.yt_client_secret
     else:
         env["SKIP_YOUTUBE"] = "1"
     return env
