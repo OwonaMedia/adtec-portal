@@ -30,7 +30,9 @@ Plattformen in `reels.json`: Facebook, Instagram, YouTube und TikTok an. LinkedI
 
 `GET /api/reels/next`
 
-Beansprucht eine fällige Zeile mit Status `planned`. Ein zweiter Aufruf in der Laufzeit liefert dieselbe Zeile und verlängert die Ausleihe um 30 Minuten. Eine abgelaufene Ausleihe wird erneut beansprucht, auch innerhalb der 11 Stunden. Ein neues Reel wartet den Abstand ab. Antwort 200:
+Beansprucht eine fällige Zeile mit Status `planned`. Ein zweiter Aufruf in der Laufzeit liefert dieselbe Zeile und verlängert die Ausleihe um 30 Minuten. Eine abgelaufene Ausleihe wird erneut beansprucht, auch innerhalb der 11 Stunden. Ein neues Reel wartet den Abstand ab.
+
+Steht kein Plan an und ist der Abstand seit der letzten Aktivität verstrichen, beansprucht dieselbe Schnittstelle stattdessen eine Zeile mit Status `rendered` und vorhandener Videodatei für einen reinen Veröffentlichungs-Durchlauf: Die Antwort trägt dann `publishOnly: true` und zusätzlich `videoUrl`, `coverUrl`, `durationSeconds` und `externalIds`. Der Worker lädt die gespeicherte Datei herunter und veröffentlicht sie, ohne neu zu rendern. Plattformen, die schon eine externe ID haben, überspringt er – nichts wird doppelt gepostet. Ein fälliger Plan geht dem Durchlauf immer vor, und der Abstand von 11 Stunden gilt auch für ihn. Antwort 200:
 
 ```json
 {
@@ -46,6 +48,7 @@ Beansprucht eine fällige Zeile mit Status `planned`. Ein zweiter Aufruf in der 
     "authorName": "",
     "blogPath": "/blog/slug?lang=en",
     "leaseUntil": "2026-01-01T00:30:00.000Z",
+    "publishOnly": false,
     "branding": {
       "wordmark": "",
       "cta": "",
@@ -55,6 +58,8 @@ Beansprucht eine fällige Zeile mit Status `planned`. Ein zweiter Aufruf in der 
   }
 }
 ```
+
+Bei `publishOnly: true` kommen `videoUrl`, `coverUrl`, `durationSeconds` und `externalIds` dazu; `script` und `scenes` sind für den Durchlauf ohne Belang.
 
 `mode` ist `disabled`, `test` oder `live`. Ohne fällige Zeile ist `reel` null. `disabled` beansprucht nichts. Die Farben, das Wortmarken-Wort, der Aufruf und die Site-URL kommen aus der Mandantenkonfiguration und aus `reels.json`. Keine Token in dieser Antwort.
 
@@ -77,8 +82,9 @@ Erlaubte Übergänge von `claimed`, `rendered`, `gated` oder `failed`. `publishe
 
 ## Stände
 
-`planned` wartet auf den Slot. `claimed` ist die Ausleihe. `rendered` hat eine Videodatei. `gated` heißt, eine Datei liegt vor und das Tor ist beim erneuten Prüfen durch. `published` nur im Live-Modus mit Plattform-IDs. `failed` ist ein Worker-Fehler. `rejected` ist das Tor. `blocked` setzt der Eigentümer. Blockieren und erneutes Prüfen stehen im Reiter unter `/content`.
+`planned` wartet auf den Slot. `claimed` ist die Ausleihe. `rendered` hat eine Videodatei; eine solche Zeile kann die Schnittstelle nach dem Abstand erneut beanspruchen – nur zum Veröffentlichen, nicht zum Rendern (siehe API). Liefert der Veröffentlichungs-Durchlauf keine neue Plattform-ID, bleibt die Zeile `rendered` und wird beim nächsten freien Slot erneut versucht; ein harter Fehler (zum Beispiel eine nicht ladbare Datei) setzt sie auf `failed`, von wo der Eigentümer sie wie bisher erneut prüfen kann. `gated` heißt, eine Datei liegt vor und das Tor ist beim erneuten Prüfen durch. `published` nur im Live-Modus mit Plattform-IDs. `failed` ist ein Worker-Fehler. `rejected` ist das Tor. `blocked` setzt der Eigentümer. Blockieren und erneutes Prüfen stehen im Reiter unter `/content`.
 
 ## Was der Eigentümer noch setzt
 
 Der Hinweiswortlaut ist freigegeben. Die Schalter in der Umgebung bleiben, wie der Code sie vorgibt: `REELS_ENABLED` aus, `REELS_TEST_MODE` an. Produktion je Mandant braucht `REELS_ENABLED=1` und `REELS_TEST_MODE=0`. Dieses Repo ändert diese Vorgaben nicht. Der Contabo-Worker wird nicht von diesem Repo installiert. Kein Crontab-Eintrag für das Rendern: der Worker ruft die API selbst mit `CRON_SECRET`. Die Timer stehen unter `workers/tenant-reels/systemd/slots/`.
+
