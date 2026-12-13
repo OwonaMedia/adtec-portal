@@ -1,5 +1,8 @@
 # Changelog: workers/tenant-reels
 
+## 0.2.4 (2026-12-13)
+- Publish-only-Durchlauf für schon gerenderte Reels: Meldet das Portal eine Zeile mit `publishOnly`, lädt der Worker die gespeicherte Datei herunter und veröffentlicht sie, ohne neu zu rendern (Befund: In der ADTEC-Queue blieben erzeugte Reels auf `rendered` stehen und wurden nie geteilt, weil die Auswahl nur `planned`/`claimed` ausgab – auch das Titelvideo vom 13.12.). Plattformen mit vorhandener externer ID werden übersprungen (kein Doppel-Post; der gemeinsame FB/IG-Block wird schon bei einer vorhandenen ID eines der beiden Kanäle gesperrt), ein Kanal-Fehler lässt die anderen unberührt, und im Testmodus (z. B. NHY) wird weder geladen noch gepostet. Bleibt der Durchlauf ohne neue IDs, meldet der Worker weiter `rendered` – die Zeile wird beim nächsten freien Slot erneut versucht; ein Download-Fehler meldet `failed`.
+
 ## 0.2.3 (2026-12-12)
 - LABEL_GUARD, drittes Element (Folge-Fix zu 0.2.2, gleicher Auftrag): Der OCR-Ausschnitt ist jetzt exakt die Label-Platte (`LABEL_PLATE`) statt der vollen Bildbreite. Beleg aus dem Rollout: Ein echter Mandanten-Pipeline-Render mit der Pflaster-Schlussszene (Test-Job `fake-fr-paving-0003`) fiel mit 0.2.2 weiter durch – im Vollbreiten-Ausschnitt las Tesseract nichts, im Platten-Ausschnitt das volle Label (die unabgedunkelte Textur außerhalb der Platte zerlegt die Seiten-Segmentierung). Mit Platten-Ausschnitt besteht die gesamte Beleg-Batterie: Fehl-Video `b25ec731` (2/2 + 2/2), Pipeline-Render (2/2 + 2/2), alle 4 Label-Texte auf der Pflaster-Szene, Gegenprobe geschwärzt weiter 0 Treffer. Schwelle und Fail-Closed-Verhalten unverändert.
 
