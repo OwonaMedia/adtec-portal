@@ -60,6 +60,7 @@ Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (
 | TR_SOCIAL_DIR | no | OM poster scripts dir |
 | FACEBOOK_PAGE_ID, FACEBOOK_PAGE_ACCESS_TOKEN, INSTAGRAM_BUSINESS_ACCOUNT_ID | live | Facebook/Instagram |
 | YT_TOKEN_FILE | live, optional | YouTube token file of this tenant |
+| YT_CLIENT_ID, YT_CLIENT_SECRET | live, optional | OAuth client credentials of this tenant; publish_env passes them to post_youtube.py so it can refresh the access token (without them YouTube uploads fail ~1 h after the token file was written) |
 | YOUTUBE_API_KEY | optional | enables the YouTube hashtag-lookup provider (no key = provider off) |
 | HASHTAG_IG_SEARCH | no (0) | 1 = enable the IG hashtag-lookup provider (also needs FB token + IG user id; requires Meta Instagram Public Content Access) |
 | TR_COOLDOWN_HOURS | no (11) | min hours between posts |
