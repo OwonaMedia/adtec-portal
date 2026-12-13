@@ -4,6 +4,8 @@ import { db } from "./db";
 import { hasDatabase } from "./blog-read";
 import { tenantIdFrom } from "./tenant";
 import { applyOverrides, applyTheme, extractSiteChrome, extractSlots, isSitePage, type Override, type Slot, type SitePage } from "./site-content-core";
+import { applyBlocks } from "./site-blocks-core";
+import { loadBlocks } from "./site-blocks";
 import { DEFAULT_THEME, isTheme, type ThemeId } from "./site-themes";
 
 // Das Original liegt unter tenants/<id>/public/. next.config.mjs legt es in den Trace der Routen.
@@ -37,11 +39,15 @@ export async function loadTheme(): Promise<ThemeId> {
 }
 
 // Öffentliche Auslieferung. Ein Datenbankfehler zeigt das Original, nie eine leere Seite.
+// Module (site_blocks) kommen ans Ende des Seiteninhalts; ohne Module oder bei einem
+// Fehler an ihnen bleibt die Seite exakt wie bisher (der Fehler führt ins catch).
 export async function renderPage(page: string): Promise<string | null> {
   if (!isSitePage(page)) return null;
   const html = readOriginal(page);
   try {
-    return applyTheme(applyOverrides(html, await loadOverrides(page)), await loadTheme());
+    const withOverrides = applyOverrides(html, await loadOverrides(page));
+    const withBlocks = applyBlocks(withOverrides, await loadBlocks(page));
+    return applyTheme(withBlocks, await loadTheme());
   } catch {
     return html;
   }
