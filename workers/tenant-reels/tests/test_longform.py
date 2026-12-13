@@ -15,7 +15,7 @@ from tenant_reels.longform import (LFConfig, build_description, chapter_starts,
                                    format_ts, load_episode, publish_plan,
                                    split_narration, validate_episode)
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "longform"
+FIXTURES = Path(__file__).resolve().parents[3] / "tenants" / "adtec" / "longform"
 
 
 def cfg(**kw):
@@ -25,7 +25,7 @@ def cfg(**kw):
 
 
 def episode(**kw):
-    base = {"id": "adtec-ep99-test", "tenant": "adtec", "lang": "en", "author": "ADTEC Construction",
+    base = {"id": "adtec-ep99-test", "tenant": "adtec", "lang": "en", "author": "Example Construction",
             "title": "T", "hook": "H", "cta": "Talk to us.", "site_url": "adtec.example",
             "chapters": [{"title": f"C{i}", "narration": "word " * 120, "queries": ["construction"]}
                          for i in range(6)]}

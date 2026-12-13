@@ -15,7 +15,7 @@ All units are installed disabled. Activate per tenant only after the portal API 
 Music for a tenant reel is generated at that reel's slot through owona-music (`POST /reel/audio/generate`), not from a stock pool.
 Those slots already sit outside the NDASI/OM music windows (07:00–07:30, 08:00, 19:00, 20:00). The worker also refuses to start a generate job inside those windows (it waits up to 15 min, otherwise the job fails rather than colliding).
 
-## Long-form pillars (ADTEC pilot, see LONGFORM.md)
+## Long-form pillars (pilot, see LONGFORM.md and the tenant plan in tenants/adtec/docs/)
 
 | Job | Time |
 |---|---|
