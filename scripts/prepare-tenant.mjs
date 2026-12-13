@@ -9,6 +9,7 @@ export const GENERATED_PUBLIC = [
   "favicon.ico", "icon-192.png", "icon-512.png", "impressum.html", "index.html",
   "portfolio.html", "privacy-fr.html", "privacy.html", "robots.txt",
   "services.html", "sitemap.xml", "terms-fr.html", "terms.html",
+  "tiktokAbBi41uJaji6jRpToiSkanovNUPvXXwM.txt",
 ];
 
 export function prepareTenant(env = process.env, cwd = process.cwd()) {
