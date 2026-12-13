@@ -295,3 +295,58 @@ def test_publish_env_passes_youtube_client_credentials_only_when_set(tmp_path):
 
 def test_youtube_client_secret_not_in_repr():
     assert "cs-456" not in repr(cfg(YT_CLIENT_SECRET="cs-456"))
+
+
+def _kokoro_cfg(tmp_path):
+    from tenant_reels.config import Config
+    env = {"TENANT_ID": "adtec", "TR_GENERIC_VOICE_ENGINE": "kokoro",
+           "TR_KOKORO_VOICE_EN": "am_michael", "TR_KOKORO_VOICE_FR": "ff_siwis"}
+    for key, name in (("TR_KOKORO_PYTHON", "python"), ("TR_KOKORO_MODEL", "model.onnx"),
+                      ("TR_KOKORO_VOICES", "voices.bin"), ("TR_KOKORO_SCRIPT", "kokoro_voice.py")):
+        p = tmp_path / name
+        p.write_bytes(b"x")
+        env[key] = str(p)
+    return Config.from_env(env)
+
+
+def _fake_kokoro_run(seen):
+    def fake_run(cmd, **kw):
+        seen.append([str(a) for a in cmd])
+        for arg in cmd:
+            if str(arg).endswith(".wav"):
+                Path(arg).write_bytes(b"0" * 3000)
+
+        class R:
+            returncode = 0
+        return R()
+    return fake_run
+
+
+def test_kokoro_passes_lang_en_us(tmp_path, monkeypatch):
+    # Regression: Ohne --lang phonemisiert der NDASI-Wrapper mit Default
+    # fr-fr – englischer Text klang französisch (EN-Reel e5ce5d31, 13.12.2026).
+    from tenant_reels import voices
+    from tenant_reels.voice_policy import decide_voice
+    seen = []
+    monkeypatch.setattr(voices.subprocess, "run", _fake_kokoro_run(seen))
+    got, why = voices.synthesize(_kokoro_cfg(tmp_path), decide_voice("Someone", "en"),
+                                 "Someone", "hello world", tmp_path / "v.wav")
+    assert got is not None
+    assert why == "ok kokoro am_michael lang=en-us"
+    cmd = next(c for c in seen if "--voice" in c)
+    assert cmd[cmd.index("--voice") + 1] == "am_michael"
+    assert cmd[cmd.index("--lang") + 1] == "en-us"
+
+
+def test_kokoro_passes_lang_fr_fr(tmp_path, monkeypatch):
+    from tenant_reels import voices
+    from tenant_reels.voice_policy import decide_voice
+    seen = []
+    monkeypatch.setattr(voices.subprocess, "run", _fake_kokoro_run(seen))
+    got, why = voices.synthesize(_kokoro_cfg(tmp_path), decide_voice("Etuge Lovert", "fr"),
+                                 "Etuge Lovert", "Bonjour le monde", tmp_path / "v.wav")
+    assert got is not None
+    assert why == "ok kokoro ff_siwis lang=fr-fr"
+    cmd = next(c for c in seen if "--voice" in c)
+    assert cmd[cmd.index("--voice") + 1] == "ff_siwis"
+    assert cmd[cmd.index("--lang") + 1] == "fr-fr"
