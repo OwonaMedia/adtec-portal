@@ -8,7 +8,9 @@
     { "slug": "structure", "en": "Structure", "fr": "Structure" },
     { "slug": "roof", "en": "Roof", "fr": "Toiture" },
     { "slug": "moisture", "en": "Moisture", "fr": "Humidité" },
-    { "slug": "site", "en": "Site work", "fr": "Chantier" }
+    { "slug": "site", "en": "Site work", "fr": "Chantier" },
+    { "slug": "society", "en": "Society & Housing", "fr": "Société et habitat" },
+    { "slug": "future", "en": "Future of Building", "fr": "Avenir de la construction" }
   ],
   "linkPolicy": "own-site",
   "authors": [
