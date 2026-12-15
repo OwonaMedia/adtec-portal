@@ -6,9 +6,9 @@
   "note": "Intro/Outro-Branding des Reel-Workers (Mechanismus: geteilter Worker-Code). Die Binär-Assets liegen serverseitig im serverAssetDir, nicht im Repo (Medien gehören nicht in den Code-Bestand; der Worker liest sie zur Laufzeit aus dem Mandanten-Verzeichnis). Aktivierung ist ein eigener Schritt mit Go: Dateien unter den Zielnamen ablegen + TR_BRANDING_ENABLED=1 in /etc/tenant-reels/nhy.env. Stand der Master: 13.12.2026, Outro-Ton = finale Bass-Fassung des Klang-Logos.",
   "files": {
     "bug.png": {
-      "sha256": "27d20f9d516f61e1a693a77d868c0290f3e6b964dfe01259d209158a6df17dc0",
-      "bytes": 311691,
-      "source": "Intro/Outro-Master, Logo-Eckzeichen (transparent)"
+      "sha256": "c00ee96b87b2a4b9170c5a43a91aced89851a7cbc884e05ed3c43c05e1ae2360",
+      "bytes": 53985,
+      "source": "Intro/Outro-Master, Logo-Eckzeichen (transparent), 260x177 – am 15.12.2026 von 801x544 verkleinert, damit der Bug den KI-Hinweis am Videoanfang nicht mehr überdeckt (Nachweis: Beweis-Lauf 15.12.2026)"
     },
     "sting.wav": {
       "sha256": "54ca024f7e2f4144548305bf2c7c0095a2875e7dc9ff0ce343d1cd51a41cd642",
