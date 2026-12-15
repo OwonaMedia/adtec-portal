@@ -13,6 +13,11 @@ HERE = Path(__file__).resolve().parent
 
 def _kokoro(cfg: Config, text: str, dest: Path, lang: str) -> Tuple[Optional[Path], str]:
     voice = cfg.kokoro_voice_fr if lang == "fr" else cfg.kokoro_voice_en
+    # Der NDASI-Wrapper phonemisiert ohne --lang mit seinem Default fr-fr –
+    # englischer Text wurde damit französisch ausgesprochen (Beleg: EN-Reel
+    # e5ce5d31, 13.12.2026, ASR-Kauderwelsch). Den Sprach-Code deshalb immer
+    # explizit passend zur Job-Sprache mitgeben.
+    lang_code = "fr-fr" if lang == "fr" else "en-us"
     if not voice:
         return None, "kokoro_voice_not_cleared_for_" + lang
     if not (Path(cfg.kokoro_python).is_file() and Path(cfg.kokoro_model).is_file() and Path(cfg.kokoro_voices).is_file()):
@@ -24,12 +29,12 @@ def _kokoro(cfg: Config, text: str, dest: Path, lang: str) -> Tuple[Optional[Pat
     tf.write_text(text, encoding="utf-8")
     try:
         r = subprocess.run([cfg.kokoro_python, str(script), "--text-file", str(tf), "--out", str(raw), "--model", cfg.kokoro_model,
-                            "--voices", cfg.kokoro_voices, "--voice", voice, "--speed", "0.95"],
+                            "--voices", cfg.kokoro_voices, "--voice", voice, "--lang", lang_code, "--speed", "0.95"],
                            capture_output=True, text=True, timeout=240)
         if r.returncode != 0 or not raw.is_file():
             return None, "kokoro_failed"
         subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(raw), "-ar", "48000", "-ac", "1", str(dest)], check=True, capture_output=True, timeout=60)
-        return dest, f"ok kokoro {voice}"
+        return dest, f"ok kokoro {voice} lang={lang_code}"
     except Exception as e:  # noqa: BLE001
         return None, f"kokoro_error {type(e).__name__}"
     finally:

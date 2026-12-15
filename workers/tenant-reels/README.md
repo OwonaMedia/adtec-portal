@@ -58,6 +58,17 @@ Portal reel per docs/REELS.md: `id`, `lang`, `voiceMode` (hint only), `script` (
 | TR_PIPER_MODEL_EN, TR_PIPER_MODEL_FR, TR_PIPER_BIN, TR_PIPER_SPEAKER_FR, TR_PIPER_SPEAKER_EN | optional | Piper .onnx paths; binary (default piper on PATH, use the worker venv binary in production, piper-tts >= 1.5 für upmc); speaker id (FR: 1 = pierre, Default 0 wäre jessica) |
 | TR_KOKORO_PYTHON, TR_KOKORO_MODEL, TR_KOKORO_VOICES, TR_KOKORO_VOICE_FR, TR_KOKORO_VOICE_EN, TR_KOKORO_SCRIPT | optional | Kokoro (EN-Default `am_michael`, Apache 2.0; Script = NDASI-Kokoro-Wrapper, generisch) |
 | TR_SOCIAL_DIR | no | OM poster scripts dir |
+| TR_BRANDING_ENABLED | no (0) | intro/outro branding: sound logo (sting) + logo bug over the start, portrait outro at the end. Assets are server-side files, never repo content |
+| TR_BRANDING_DIR | no | branding asset dir (default: `<first TR_ASSET_DIRS entry>/branding`) holding `bug.png`, `sting.wav` (or `sting.mp3`), `outro-portrait.mp4` |
+| TR_BRANDING_BUG_SECONDS, TR_BRANDING_DUCK_DB | no (3 / 10) | bug visibility at the start; how far the reel track ducks below the sting |
+
+Branding runs after all reel guards (the 30-45 s duration gate and LABEL_GUARD
+judge the pure reel), and the delivered file is reel + outro. With the flag ON
+but an asset missing, the job fails with a `BRANDING_*` error instead of
+silently delivering an unbranded reel. Per-tenant asset state (file names,
+SHA-256, activation contract) is recorded in `tenants/<id>/branding.json`;
+activation per tenant = copy the assets into the branding dir + set
+`TR_BRANDING_ENABLED=1` in that tenant's env file (rollout over the rings).
 | FACEBOOK_PAGE_ID, FACEBOOK_PAGE_ACCESS_TOKEN, INSTAGRAM_BUSINESS_ACCOUNT_ID | live | Facebook/Instagram |
 | YT_TOKEN_FILE | live, optional | YouTube token file of this tenant |
 | YT_CLIENT_ID, YT_CLIENT_SECRET | live, optional | OAuth client credentials of this tenant; publish_env passes them to post_youtube.py so it can refresh the access token (without them YouTube uploads fail ~1 h after the token file was written) |
