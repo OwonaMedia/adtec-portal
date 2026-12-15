@@ -1,0 +1,29 @@
+{
+  "feature": "reel-branding",
+  "enabled": false,
+  "flagEnv": "TR_BRANDING_ENABLED",
+  "serverAssetDir": "/opt/tenant-reels/assets/nhy/branding",
+  "note": "Intro/Outro-Branding des Reel-Workers (Mechanismus: geteilter Worker-Code). Die Binär-Assets liegen serverseitig im serverAssetDir, nicht im Repo (Medien gehören nicht in den Code-Bestand; der Worker liest sie zur Laufzeit aus dem Mandanten-Verzeichnis). Aktivierung ist ein eigener Schritt mit Go: Dateien unter den Zielnamen ablegen + TR_BRANDING_ENABLED=1 in /etc/tenant-reels/nhy.env. Stand der Master: 13.12.2026, Outro-Ton = finale Bass-Fassung des Klang-Logos.",
+  "files": {
+    "bug.png": {
+      "sha256": "c00ee96b87b2a4b9170c5a43a91aced89851a7cbc884e05ed3c43c05e1ae2360",
+      "bytes": 53985,
+      "source": "Intro/Outro-Master, Logo-Eckzeichen (transparent), 260x177 – am 15.12.2026 von 801x544 verkleinert, damit der Bug den KI-Hinweis am Videoanfang nicht mehr überdeckt (Nachweis: Beweis-Lauf 15.12.2026)"
+    },
+    "sting.wav": {
+      "sha256": "54ca024f7e2f4144548305bf2c7c0095a2875e7dc9ff0ce343d1cd51a41cd642",
+      "bytes": 921644,
+      "source": "Klang-Logo, finale Bass-Fassung (4,8 s, -14 LUFS)"
+    },
+    "outro-portrait.mp4": {
+      "sha256": "448968b6083822c238668b996270eeacad59fa454060285f50013697ff3a6cb5",
+      "bytes": 295002,
+      "source": "Intro/Outro-Master Hochformat 1080x1920 (Reel-Outro, vom Worker genutzt)"
+    },
+    "outro-landscape.mp4": {
+      "sha256": "1869c7bf59028384de0ad748b29ea7fa11ea63a958d6ab036e2ea46dc06d252c",
+      "bytes": 356750,
+      "source": "Intro/Outro-Master Querformat 1920x1080 (nur Langformat; vom Reel-Worker nicht genutzt, hier nur der Vollständigkeit halber verzeichnet)"
+    }
+  }
+}
