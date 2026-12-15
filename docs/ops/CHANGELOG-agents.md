@@ -1,5 +1,15 @@
 # Agenten-Änderungen
 
+## 2026-12-15 – Intro/Outro-Branding tenant-reels: PRs #61–#63 gemergt, ausgerollt, aktiviert
+
+- Was: Branding-Mechanismus (tenant_reels/branding.py: Klang-Logo + Logo-Bug am Anfang, Portrait-Outro am Ende, nach allen Reel-Gates, fail-closed) per PR #61 in den Worker; Mandanten-Manifeste tenants/adtec/branding.json (#62) und tenants/nhy/branding.json (#63). Worker-Sync der drei Dateien aus Main 10fa6e65 nach /opt/tenant-reels (Blob-SHA je Datei = Main). Assets je Mandant serverseitig in /opt/tenant-reels/assets/<tenant>/branding/ (SHA-256 gegen die Manifeste geprüft; ADTEC-Outros = aktuelle Handle-Fassung vom 15.12., Hashes 11795c9c…/2ba1c531… — Manifest-Nachtrag als Folge-PR offen). TR_BRANDING_ENABLED=1 in /etc/tenant-reels/adtec.env und nhy.env.
+- Warum: Firmin stellte fest, dass Intros/Outros in zuletzt geposteten Videos fehlten oder veraltet waren, und ordnete das Einsetzen bei den Mandanten an.
+- Wo: workers/tenant-reels/tenant_reels/{branding.py,config.py,worker.py}, tenants/{adtec,nhy}/branding.json; Server: /opt/tenant-reels/app, /opt/tenant-reels/assets/*/branding, /etc/tenant-reels/*.env.
+- Backup: /root/backups/branding_rollout_20261215_064236/ (Alt-Dateien + Envs + ROLLBACK.md). Rollback = Flag je Env auf 0.
+- Freigabe: Firmin, ADTEC-Chat 14.12.2026 20:53: „Branding-PRs #61–#63 mergen, ausrollen und aktivieren".
+- Status: Aktiv für beide Mandanten. Proofs: Ring 0 Demo-Smoke + Ring 1 ADTEC + Ring 2 NHY je test_rendered 45,01 s (40,0 Reel + 5,0 Outro), branding applied, label_proof ok, Bug/Outro-Endbild sichtgeprüft. Formale Ring-1-Backzeit nicht abgewartet (ausdrückliches Beide-Mandanten-Go). Offene Befunde: FR-LABEL_GUARD-End-Frame-OCR bei NHY vorbestehend rot (KI-Hinweis sichtbar; Guard läuft vor dem Branding); NHY-Bug 801×544 überdeckt den KI-Hinweis anfangs teilweise (Verkleinerung als Asset-Tausch empfohlen).
+- PRs: https://github.com/OwonaMedia/adtec-portal/pull/61 (Merge 890a8bfc), /pull/62 (Merge b88c4144), /pull/63 (Merge 10fa6e65).
+
 ## 2026-12-12 – Mandantenname aus Worker-Kommentaren entfernt (CI-Fix)
 
 - Was: Fünf Textstellen in `workers/tenant-reels/` neutral umformuliert: zwei Beleg-Sätze im Worker-Changelog (Einträge 0.2.2 und 0.2.3), zwei Kommentare in `tenant_reels/render.py` und die Docstring von `tests/test_label_guard.py`. Statt eines Mandantennamens steht dort jetzt „Mandanten-…" bzw. „tenant …". Nur Text und Kommentare, kein Verhalten geändert.
