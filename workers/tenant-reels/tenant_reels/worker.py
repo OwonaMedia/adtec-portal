@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import media, music, publish as pub, render, speech_fit, voices
+from . import branding, media, music, publish as pub, render, speech_fit, voices
 from .config import Config
 from .hashtag_lookup import derive_topic_terms
 from .portal_client import PortalClient, PortalError
@@ -99,6 +99,15 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
         proof = render.verify_label(out, label, wd / "render")
         if not proof["ok"]:
             raise RuntimeError("LABEL_GUARD: AI notice not verified in the picture")
+        # Branding comes AFTER all reel guards (RENDER_GUARD + LABEL_GUARD ran on the
+        # pure reel above): bug + sting at the start, portrait outro at the end.
+        # The published/reported file is the branded one; its duration is reel + outro.
+        brand_info: Dict[str, Any] = {"enabled": bool(cfg.branding_enabled), "applied": False}
+        if cfg.branding_enabled:
+            bi = branding.apply_branding(out, cfg, wd / "branding")
+            brand_info = {"enabled": True, **{k: v for k, v in bi.items() if k != "file"}}
+            out = bi["file"]
+            p = render.probe(out)
         cover = render.extract_frame(out, render.cover_time(len(scenes), float(total)), wd / f"{jid}.cover.png")
         public_url = cover_url = ""
         if (not cfg.test_mode) if public_copy is None else public_copy:
@@ -115,6 +124,7 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "duration": round(p["duration"], 2), "width": p["width"], "height": p["height"],
             "video_file": str(out), "cover_file": str(cover), "video_url": public_url, "cover_url": cover_url,
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
+            "branding": brand_info,
             "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
             "scenes": mrep, "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})

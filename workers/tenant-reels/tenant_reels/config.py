@@ -77,6 +77,10 @@ class Config:
     piper_bin: str = "piper"
     piper_speaker_fr: int = 0
     piper_speaker_en: int = 0
+    branding_enabled: bool = False   # intro/outro branding (bug + sting + outro), default OFF per tenant
+    branding_dir: str = ""           # default: <first asset dir>/branding (server-side assets, not in the repo)
+    branding_bug_seconds: float = 3.0
+    branding_duck_db: float = 10.0   # reel track ducks this far below the sting at the start
     social_dir: str = "/opt/social-campaign"
     fb_page_id: str = ""
     fb_token: str = field(default="", repr=False)
@@ -90,6 +94,13 @@ class Config:
     hashtag_ig_search: bool = False  # IG hashtag lookup, default OFF (needs Meta Instagram Public Content Access)
     cooldown_hours: float = 11.0
     http_timeout: int = 30
+
+    @property
+    def branding_path(self) -> Path:
+        if self.branding_dir:
+            return Path(self.branding_dir)
+        base = self.asset_dirs[0] if self.asset_dirs else f"/opt/tenant-reels/assets/{self.tenant_id}"
+        return Path(base) / "branding"
 
     @property
     def synth_music_ok(self) -> bool:
@@ -150,6 +161,10 @@ class Config:
             piper_bin=g("TR_PIPER_BIN", "piper"),
             piper_speaker_fr=int(g("TR_PIPER_SPEAKER_FR", "0") or 0),
             piper_speaker_en=int(g("TR_PIPER_SPEAKER_EN", "0") or 0),
+            branding_enabled=truthy(e.get("TR_BRANDING_ENABLED"), False),
+            branding_dir=g("TR_BRANDING_DIR"),
+            branding_bug_seconds=float(g("TR_BRANDING_BUG_SECONDS", "3") or 3),
+            branding_duck_db=float(g("TR_BRANDING_DUCK_DB", "10") or 10),
             social_dir=g("TR_SOCIAL_DIR", "/opt/social-campaign"),
             fb_page_id=g("FACEBOOK_PAGE_ID"),
             fb_token=g("FACEBOOK_PAGE_ACCESS_TOKEN"),
