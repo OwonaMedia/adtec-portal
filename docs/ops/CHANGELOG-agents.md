@@ -1,5 +1,13 @@
 # Agenten-Änderungen
 
+## 2026-12-16 – Blog-Bilder: Cloudflare-Rotation statt Einzelkonto (Fix images=failed)
+
+- Was: `lib/content-gen.ts`: Die Bild-Erzeugung nutzt jetzt alle vollständigen Cloudflare-Zugangspaare (Primärpaar plus `CLOUDFLARE_ACCOUNT_ID_2..6`/`CLOUDFLARE_API_TOKEN_2..6`) in Reihenfolge und wechselt bei einem Fehlschlag (z. B. HTTP 429) auf das nächste Konto; `imagesConfigured` zählt ab einem vollständigen Paar. Neue Tests in `tests/content-gen.test.mjs` (Sammlung/Validierung/Entduplung, Wechsel bei 429, Aufgeben erst nach allen Konten). `.env.example` dokumentiert die optionalen Paare.
+- Warum: Die Tenant-Blogs (ADTEC 07:45, NHY 08:35) meldeten seit 15.12. `images:"failed"`. Beleg: Beide Portal-Apps nutzten nur Konto 1 der serverweiten Sechs-Konten-Rotation; ein Probe-Aufruf aus beiden Containern lieferte HTTP 429, Cloudflare-Code 4006 („daily free allocation of 10,000 neurons used up") – das Tageskontingent war morgens bereits durch die anderen Verbraucher erschöpft. ADTEC und NHY teilten sich dasselbe Konto/Token (Hash-Abgleich).
+- Wo: `lib/content-gen.ts`, `tests/content-gen.test.mjs`, `.env.example` (geteilter Code = alle Mandanten). Serverseitig zusätzlich nötig: Paare _2.._6 in den Coolify-Envs beider Apps setzen + Redeploy.
+- Freigabe: Firmin, Hauptchat 16.12.2026 07:09/07:10: „Löse diese Probleme" / „Löse auch diese Probleme".
+- Status: PR angelegt; Merge, Env-Setzung und Deploy stehen noch aus.
+
 ## 2026-12-15 – NHY-Branding-Bug verkleinert (801×544 → 260×177), Manifest nachgezogen
 
 - Was: `tenants/nhy/branding.json`: bug.png mit neuem SHA-256 `c00ee96b…` und 53985 Byte nachgezogen. Das Server-Asset `/opt/tenant-reels/assets/nhy/branding/bug.png` wurde bereits getauscht (identisch zum verkleinerten Master). Erster Versuch mit 470 px Breite scheiterte im Beweis-Lauf: Das hochformatige Badge ist dann noch 319 px hoch (Bug-Position x=48/y=64, Label-Text zentriert ab y=250) und verdeckte weiter die ersten Buchstaben des KI-Hinweises. Bei 260×177 endet der Bug bei y=241; zweiter Beweis-Lauf: `test_rendered`, 45,01 s (40,0 Reel + 5,0 Outro), branding applied, label_proof ok, Frame bei Sekunde 1 sichtgeprüft – „AI-generated voice" vollständig lesbar, End-Label frei.
