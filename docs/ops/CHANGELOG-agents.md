@@ -8,6 +8,14 @@
 - Freigabe: Firmin, 16.12.2026 (nur PR). Kein Merge, kein Deploy.
 - Status: Pull Request offen, nicht gemergt.
 
+## 2026-12-16 – Blog-Bilder: Cloudflare-Rotation statt Einzelkonto (Fix images=failed)
+
+- Was: `lib/content-gen.ts`: Die Bild-Erzeugung nutzt jetzt alle vollständigen Cloudflare-Zugangspaare (Primärpaar plus `CLOUDFLARE_ACCOUNT_ID_2..6`/`CLOUDFLARE_API_TOKEN_2..6`) in Reihenfolge und wechselt bei einem Fehlschlag (z. B. HTTP 429) auf das nächste Konto; `imagesConfigured` zählt ab einem vollständigen Paar. Neue Tests in `tests/content-gen.test.mjs` (Sammlung/Validierung/Entduplung, Wechsel bei 429, Aufgeben erst nach allen Konten). `.env.example` dokumentiert die optionalen Paare.
+- Warum: Die Tenant-Blogs (ADTEC 07:45, NHY 08:35) meldeten seit 15.12. `images:"failed"`. Beleg: Beide Portal-Apps nutzten nur Konto 1 der serverweiten Sechs-Konten-Rotation; ein Probe-Aufruf aus beiden Containern lieferte HTTP 429, Cloudflare-Code 4006 („daily free allocation of 10,000 neurons used up") – das Tageskontingent war morgens bereits durch die anderen Verbraucher erschöpft. ADTEC und NHY teilten sich dasselbe Konto/Token (Hash-Abgleich).
+- Wo: `lib/content-gen.ts`, `tests/content-gen.test.mjs`, `.env.example` (geteilter Code = alle Mandanten). Serverseitig zusätzlich nötig: Paare _2.._6 in den Coolify-Envs beider Apps setzen + Redeploy.
+- Freigabe: Firmin, Hauptchat 16.12.2026 07:09/07:10: „Löse diese Probleme" / „Löse auch diese Probleme".
+- Status: PR angelegt; Merge, Env-Setzung und Deploy stehen noch aus.
+
 ## 2026-12-16 – Reels Publish-only-Fix (PR #58): Merge + Rollout, Slots „idle / no job" behoben
 
 - Was: PR #58 gemergt (main `68ce44e5`): Portal-Auswahl `selectClaimPick` beansprucht nach Ausleihen + fälligem Plan auch `rendered`-Zeilen mit Videodatei für einen reinen Veröffentlichungs-Durchlauf (publishOnly, 11-h-Abstand gilt); Worker lädt die gespeicherte Datei und postet ohne Re-Render, `skip_platforms` verhindert Doppelposts. Worker-Dateien (worker.py/publish.py/CHANGELOG.md) per Blob-SHA-Abgleich nach /opt/tenant-reels synchronisiert; Coolify-Redeploys Demo → ADTEC → NHY, Smokes grün.
