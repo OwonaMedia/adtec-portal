@@ -1,5 +1,13 @@
 # Agenten-Änderungen
 
+## 2026-12-16 – ADTEC-Branding-Manifest: Outro-Prüfsummen nachgezogen
+
+- Was: `tenants/adtec/branding.json`: SHA-256 und Größe von `outro-portrait.mp4` (11795c9c…, 363178 Byte) und `outro-landscape.mp4` (2ba1c531…, 446331 Byte) auf die Handle-Fassung vom 15.12. gesetzt.
+- Warum: Offener Folge-PR aus dem Branding-Rollout vom 15.12.
+- Wo: `tenants/adtec/branding.json`. Kein Server angefasst. Werte aus `sha256sum`/`stat` auf dem Server, von Firmin am 16.12. im Chat mitgeteilt.
+- Freigabe: Firmin, 15.12.2026 (nur PR). Kein Merge, kein Deploy.
+- Status: Pull Request offen, nicht gemergt.
+
 ## 2026-12-15 – NHY-Branding-Bug verkleinert (801×544 → 260×177), Manifest nachgezogen
 
 - Was: `tenants/nhy/branding.json`: bug.png mit neuem SHA-256 `c00ee96b…` und 53985 Byte nachgezogen. Das Server-Asset `/opt/tenant-reels/assets/nhy/branding/bug.png` wurde bereits getauscht (identisch zum verkleinerten Master). Erster Versuch mit 470 px Breite scheiterte im Beweis-Lauf: Das hochformatige Badge ist dann noch 319 px hoch (Bug-Position x=48/y=64, Label-Text zentriert ab y=250) und verdeckte weiter die ersten Buchstaben des KI-Hinweises. Bei 260×177 endet der Bug bei y=241; zweiter Beweis-Lauf: `test_rendered`, 45,01 s (40,0 Reel + 5,0 Outro), branding applied, label_proof ok, Frame bei Sekunde 1 sichtgeprüft – „AI-generated voice" vollständig lesbar, End-Label frei.
