@@ -1,9 +1,12 @@
 import io
 import json
+import random
 import urllib.error
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+import pytest
 
 from tenant_reels.config import Config
 from tenant_reels.music import MusicResult, in_music_busy_window, make_music, owona_music
@@ -23,12 +26,14 @@ def test_tempo_bibi_grid():
     assert tempo_for_genre("hiphop", 40) == 92
 
 
-def test_rotation_no_repeat_genre_or_variant(tmp_path):
+@pytest.mark.parametrize("seed", [6, *range(100, 140)])  # 6 reproduced 4 of 7 before the window fix
+def test_rotation_no_repeat_genre_or_variant(tmp_path, seed):
+    rng = random.Random(seed)
     hist = tmp_path / "h.json"
     seen_genre = []
     seen_vid = []
     for i in range(9):
-        plan = choose_music_plan(hist, duration_s=40)
+        plan = choose_music_plan(hist, duration_s=40, rng=rng)
         if seen_genre:
             assert plan.genre != seen_genre[-1], (i, plan.genre, seen_genre)
         assert plan.variant_id not in seen_vid
