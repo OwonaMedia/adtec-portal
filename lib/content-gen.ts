@@ -54,10 +54,28 @@ export function llmConfigured(env: NodeJS.ProcessEnv): boolean {
   return TOKEN_RE.test((env.DEEPSEEK_API_KEY ?? "").trim());
 }
 
+const ACCOUNT_RE = /^[a-f0-9]{32}$/i;
+
+// Alle vollstaendigen Cloudflare-Zugangspaare fuer die Bild-Erzeugung:
+// Primaerpaar plus nummerierte Paare (_2 bis _6), dieselben Konten, die
+// auch die anderen Verbraucher auf dem Server rotieren. Die Reihenfolge
+// ist die Versuchreihenfolge; doppelte Konten werden nur einmal versucht.
+export function imageCredentialSets(env: NodeJS.ProcessEnv): Array<{ account: string; token: string }> {
+  const sets: Array<{ account: string; token: string }> = [];
+  const seen = new Set<string>();
+  for (const suffix of ["", "_2", "_3", "_4", "_5", "_6"]) {
+    const account = (env[`CLOUDFLARE_ACCOUNT_ID${suffix}`] ?? "").trim();
+    const token = (env[`CLOUDFLARE_API_TOKEN${suffix}`] ?? "").trim();
+    if (!ACCOUNT_RE.test(account) || !TOKEN_RE.test(token)) continue;
+    if (seen.has(account)) continue;
+    seen.add(account);
+    sets.push({ account, token });
+  }
+  return sets;
+}
+
 export function imagesConfigured(env: NodeJS.ProcessEnv): boolean {
-  const account = (env.CLOUDFLARE_ACCOUNT_ID ?? "").trim();
-  const token = (env.CLOUDFLARE_API_TOKEN ?? "").trim();
-  return /^[a-f0-9]{32}$/i.test(account) && TOKEN_RE.test(token);
+  return imageCredentialSets(env).length > 0;
 }
 
 export function parseModelJson(text: string): unknown | null {
@@ -275,20 +293,18 @@ function sniff(bytes: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | n
   return null;
 }
 
-export async function generateImage(
+async function generateImageWithSet(
   prompt: string,
-  env: NodeJS.ProcessEnv,
-  fetchImpl: FetchLike = fetch,
+  set: { account: string; token: string },
+  fetchImpl: FetchLike,
 ): Promise<{ bytes: Uint8Array; contentType: "image/jpeg" | "image/png" | "image/webp" } | null> {
-  if (!imagesConfigured(env)) return null;
   try {
-    const account = env.CLOUDFLARE_ACCOUNT_ID!.trim();
     const response = await fetchImpl(
-      `https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
+      `https://api.cloudflare.com/client/v4/accounts/${set.account}/ai/run/@cf/black-forest-labs/flux-1-schnell`,
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
+          Authorization: `Bearer ${set.token}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ prompt: prompt.slice(0, 400) }),
@@ -312,4 +328,19 @@ export async function generateImage(
   } catch {
     return null;
   }
+}
+
+export async function generateImage(
+  prompt: string,
+  env: NodeJS.ProcessEnv,
+  fetchImpl: FetchLike = fetch,
+): Promise<{ bytes: Uint8Array; contentType: "image/jpeg" | "image/png" | "image/webp" } | null> {
+  // Ist das Tageskontingent eines Kontos erschoepft (HTTP 429) oder ein
+  // Konto defekt, wird das naechste Zugangspaar versucht statt aufzugeben.
+  // Erst wenn alle Paare fehlschlagen, bleibt das Ergebnis null.
+  for (const set of imageCredentialSets(env)) {
+    const image = await generateImageWithSet(prompt, set, fetchImpl);
+    if (image) return image;
+  }
+  return null;
 }
