@@ -2,7 +2,7 @@
 
 ## 2026-12-16 – ADTEC-Branding-Manifest: Outro-Prüfsummen nachgezogen
 
-- Was: `tenants/adtec/branding.json`: SHA-256 und Größe von `outro-portrait.mp4` (11795c9c…, 363178 Byte) und `outro-landscape.mp4` (2ba1c531…, 446331 Byte) auf die Handle-Fassung vom 15.12. gesetzt.
+- Was: `tenants/adtec/branding.json`: SHA-256 und Größe von `outro-portrait.mp4` (11795c9c…, 363178 Byte) und `outro-landscape.mp4` (2ba1c531…, 446331 Byte) auf die Handle-Fassung vom 15.12. gesetzt. Außerdem `enabled` auf `true` (Stand Server seit 15.12., `TR_BRANDING_ENABLED=1`).
 - Warum: Offener Folge-PR aus dem Branding-Rollout vom 15.12.
 - Wo: `tenants/adtec/branding.json`. Kein Server angefasst. Werte aus `sha256sum`/`stat` auf dem Server, von Firmin am 16.12. im Chat mitgeteilt.
 - Freigabe: Firmin, 15.12.2026 (nur PR). Kein Merge, kein Deploy.

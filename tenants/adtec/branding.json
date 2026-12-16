@@ -1,6 +1,6 @@
 {
   "feature": "reel-branding",
-  "enabled": false,
+  "enabled": true,
   "flagEnv": "TR_BRANDING_ENABLED",
   "serverAssetDir": "/opt/tenant-reels/assets/adtec/branding",
   "note": "Intro/Outro-Branding des Reel-Workers (Mechanismus: geteilter Worker-Code). Die Binär-Assets liegen serverseitig im serverAssetDir, nicht im Repo (Medien gehören nicht in den Code-Bestand; der Worker liest sie zur Laufzeit aus dem Mandanten-Verzeichnis). Aktivierung ist ein eigener Schritt mit Go: Dateien unter den Zielnamen ablegen + TR_BRANDING_ENABLED=1 in /etc/tenant-reels/adtec.env. Stand der Master: 13.12.2026, Outros: Handle-Fassung vom 15.12.2026; Outro-Ton = finale Bass-Fassung des Klang-Logos.",
