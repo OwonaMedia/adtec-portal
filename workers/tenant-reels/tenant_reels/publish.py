@@ -73,9 +73,14 @@ def publish_env(cfg: Config, video: Path, caption: str, video_url: str, title: s
 
 
 def publish(cfg: Config, video: Path, caption: str, video_url: str, title: str, captions=None,
-            topic_terms=None, lang: str = "en") -> Dict:
+            topic_terms=None, lang: str = "en", skip_platforms=frozenset()) -> Dict:
     if cfg.test_mode:
         raise PublishBlocked("REELS_TEST_MODE=1: posting is disabled")
+    # Publish-only-Durchlauf: Plattformen mit vorhandener externer ID werden
+    # nie ein zweites Mal gepostet. Der FB/IG-Block laesst sich nur gemeinsam
+    # ueberspringen (ein Poster-Skript fuer beide) – eine vorhandene ID eines
+    # der beiden sperrt den Block, statt einen Doppel-Post zu riskieren.
+    skip = {str(p).lower() for p in (skip_platforms or ())}
     flags = platform_flags()
     # Live hashtag lookup per platform BEFORE the poster env is built.
     # topic_terms: title words plus the job's slug/keyword tokens, when the
@@ -85,9 +90,9 @@ def publish(cfg: Config, video: Path, caption: str, video_url: str, title: str, 
     env = publish_env(cfg, video, enriched.get("facebook") or caption, video_url, title, captions=enriched)
     cwd = cfg.work_dir / "poster_state"  # the poster writes .reel_post_state.json into cwd: kept per tenant
     cwd.mkdir(parents=True, exist_ok=True)
-    out: Dict = {"platform_ids": {}, "hashtag_lookup": lookup_info, **flags}
+    out: Dict = {"platform_ids": {}, "hashtag_lookup": lookup_info, "skipped": sorted(skip), **flags}
     script = Path(cfg.social_dir) / "post_reels_fb_ig.py"
-    if env.get("SKIP_FB_IG") != "1" and script.is_file():
+    if env.get("SKIP_FB_IG") != "1" and not ({"facebook", "instagram"} & skip) and script.is_file():
         r = subprocess.run(["python3", str(script)], cwd=str(cwd), env=env, capture_output=True, text=True, timeout=900)
         out["fb_ig_rc"] = r.returncode
         for line in (r.stdout or "").splitlines():
@@ -96,7 +101,7 @@ def publish(cfg: Config, video: Path, caption: str, video_url: str, title: str, 
                     out["platform_ids"].update({k: v for k, v in json.loads(line).items() if k.endswith("_id")})
                 except ValueError:
                     pass
-    if env.get("SKIP_YOUTUBE") != "1" and (Path(cfg.social_dir) / "post_youtube.py").is_file():
+    if "youtube" not in skip and env.get("SKIP_YOUTUBE") != "1" and (Path(cfg.social_dir) / "post_youtube.py").is_file():
         r = subprocess.run(["python3", str(Path(cfg.social_dir) / "post_youtube.py")], cwd=str(cwd), env=env,
                            capture_output=True, text=True, timeout=900)
         out["youtube_rc"] = r.returncode
@@ -104,11 +109,15 @@ def publish(cfg: Config, video: Path, caption: str, video_url: str, title: str, 
     # never raises by contract and skips cleanly when the tenant has no
     # Threads token; the try/except is belt-and-braces so a Threads failure
     # can never mask the FB/IG + YouTube results already collected above.
-    try:
-        th = post_threads(cfg.threads_user_id, cfg.threads_token, video_url, enriched.get("threads") or caption)
-    except Exception as e:  # noqa: BLE001
-        th = {"status": "error", "error": f"{type(e).__name__}: {str(e)[:200]}"}
+    if "threads" in skip:
+        th = {"status": "skipped", "reason": "already_posted"}
+    else:
+        try:
+            th = post_threads(cfg.threads_user_id, cfg.threads_token, video_url, enriched.get("threads") or caption)
+        except Exception as e:  # noqa: BLE001
+            th = {"status": "error", "error": f"{type(e).__name__}: {str(e)[:200]}"}
     out["threads"] = th
     if th.get("threads_id"):
         out["platform_ids"]["threads_id"] = th["threads_id"]
     return out
+
