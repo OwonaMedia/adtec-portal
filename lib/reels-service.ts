@@ -1,10 +1,10 @@
 import postgres from "postgres";
 import { hostsFromSite } from "./caption-gate";
 import { db } from "./db";
-import { REEL_LEASE_MS, selectClaim, type ClaimRow } from "./reels-claim";
+import { REEL_LEASE_MS, selectClaimPick, type ClaimRow } from "./reels-claim";
 import { loadReelsConfig, type ReelsConfig } from "./reels-config";
 import { reelsEnabled, reelsMode } from "./reels-env";
-import { gateReelCaption } from "./reels-gate";
+import { gateReelCaption, isReelPlatform } from "./reels-gate";
 import { composeReel } from "./reels-plan";
 import { applyReelResult, readReelResult } from "./reels-result";
 import { voiceMode } from "./reels-voice";
@@ -30,6 +30,19 @@ export type ReelSource = {
 
 function hasDatabase(env: NodeJS.ProcessEnv): boolean {
   return Boolean((env.DATABASE_URL ?? "").trim());
+}
+
+// Nur bekannte Plattformen und ID-förmige Werte verlassen das Portal –
+// dieselbe Reinigung wie beim Ergebnis (reels-result).
+function cleanExternalIds(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isReelPlatform(key)) continue;
+    if (typeof value !== "string" || !/^[A-Za-z0-9._:-]{1,120}$/.test(value)) continue;
+    out[key] = value;
+  }
+  return out;
 }
 
 function ms(value: unknown): number | null {
@@ -116,8 +129,10 @@ export async function claimNextReel(env: NodeJS.ProcessEnv = process.env, now = 
   if (!cfg.enabled) return { ok: true as const, mode: "disabled" as const, reel: null };
   const brand = loadTenant(tenantId);
   const sql = db();
+  let publishOnly = false;
   const claimed = await sql.begin(async (tx) => {
-    const rows = await tx`select id, status, scheduled_at, lease_until, claimed_at, published_at, author_name, lang, voice_mode
+    const rows = await tx`select id, status, scheduled_at, lease_until, claimed_at, published_at, author_name, lang, voice_mode,
+      video_url, cover_url, duration_s, external_ids
       from reels
       where status in ('planned', 'claimed', 'rendered', 'gated', 'published')
       order by scheduled_at asc nulls last
@@ -129,9 +144,12 @@ export async function claimNextReel(env: NodeJS.ProcessEnv = process.env, now = 
       leaseUntil: ms(row.lease_until),
       claimedAt: ms(row.claimed_at),
       publishedAt: ms(row.published_at),
+      hasVideo: Boolean(row.video_url),
     }));
-    const id = selectClaim(candidates, now.getTime(), cfg.cooldownHours * 60 * 60 * 1000);
-    if (!id) return null;
+    const pick = selectClaimPick(candidates, now.getTime(), cfg.cooldownHours * 60 * 60 * 1000);
+    if (!pick) return null;
+    const id = pick.id;
+    publishOnly = pick.publishOnly;
     const row = rows.find((item) => String(item.id) === id);
     const lang = String(row?.lang) === "fr" ? "fr" : "en";
     // voiceMode() liefert seit 11.12.2026 immer generic_tts: Alte Zeilen mit
@@ -150,7 +168,8 @@ export async function claimNextReel(env: NodeJS.ProcessEnv = process.env, now = 
       lease_until = ${lease},
       updated_at = now()
       where id = ${id}
-      returning id, lang, voice_mode, script, scene_plan, captions, author_name, lease_until, blog_post_id`;
+      returning id, lang, voice_mode, script, scene_plan, captions, author_name, lease_until, blog_post_id,
+      video_url, cover_url, duration_s, external_ids`;
     return updated[0] ?? null;
   });
   if (!claimed) return { ok: true as const, mode, reel: null };
@@ -173,6 +192,15 @@ export async function claimNextReel(env: NodeJS.ProcessEnv = process.env, now = 
       authorName: String(claimed.author_name),
       blogPath,
       leaseUntil: new Date(claimed.lease_until as Date).toISOString(),
+      publishOnly,
+      ...(publishOnly
+        ? {
+            videoUrl: claimed.video_url ? String(claimed.video_url) : null,
+            coverUrl: claimed.cover_url ? String(claimed.cover_url) : null,
+            durationSeconds: typeof claimed.duration_s === "number" ? claimed.duration_s : null,
+            externalIds: cleanExternalIds(claimed.external_ids),
+          }
+        : {}),
       branding: {
         wordmark: cfg.wordmark,
         cta: cfg.cta[lang],

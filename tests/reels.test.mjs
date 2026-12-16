@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { voiceMode } from "../lib/reels-voice.ts";
-import { selectClaim, REEL_LEASE_MS, REEL_COOLDOWN_MS } from "../lib/reels-claim.ts";
+import { selectClaim, selectClaimPick, REEL_LEASE_MS, REEL_COOLDOWN_MS } from "../lib/reels-claim.ts";
 import { gateReelCaption, buildReelCaptions } from "../lib/reels-gate.ts";
 import { composeReel } from "../lib/reels-plan.ts";
 import { loadReelsConfig } from "../lib/reels-config.ts";
@@ -277,4 +277,50 @@ test("Schalter: aus, Testmodus an, Mandantendatei", () => {
   assert.match(reelTimer, /REELS_TEST_MODE=1/);
   assert.equal(slot("adtec.conf").includes("07:15"), false);
   assert.equal(slot("nhy.conf").includes("21:30"), false);
+});
+
+test("Publish-only: gerenderte Zeile mit Datei geht nach dem Plan, nie in der Sperrzeit", () => {
+  // Trocken-Beweis mit dem echten Queue-Bild vom 13.12.2026: Die EN-Zeile des
+  // heutigen ADTEC-Beitrags (Slug building-for-business-…) wurde um 14:56
+  // als Titelvideo gerendert und steht auf rendered; die FR-Zeile ist
+  // planned für Di 16.12. 10:30. Am Mo 14.12. um 10:30 (09:30 UTC) ist der
+  // Abstand (11 h ab 13:56 UTC = Sperre bis 00:56 UTC) verstrichen, kein
+  // Plan ist fällig – der Durchlauf zieht genau die EN-Zeile, und nur sie,
+  // als publishOnly.
+  const now = Date.parse("2026-12-14T09:30:00Z");
+  const enRendered = {
+    id: "en-today", status: "rendered", scheduledAt: now, leaseUntil: null,
+    claimedAt: Date.parse("2026-12-13T13:56:00Z"), publishedAt: null, hasVideo: true,
+  };
+  const frPlanned = {
+    id: "fr-next", status: "planned", scheduledAt: Date.parse("2026-12-16T09:30:00Z"),
+    leaseUntil: null, claimedAt: null, publishedAt: null, hasVideo: false,
+  };
+  assert.deepEqual(selectClaimPick([frPlanned, enRendered], now, REEL_COOLDOWN_MS), { id: "en-today", publishOnly: true });
+  assert.equal(selectClaim([frPlanned, enRendered], now, REEL_COOLDOWN_MS), "en-today");
+
+  // Ein fälliger Plan gewinnt immer gegen den Publish-only-Durchlauf.
+  const duePlanned = { ...frPlanned, id: "due", scheduledAt: now - HOUR };
+  assert.deepEqual(selectClaimPick([enRendered, duePlanned], now, REEL_COOLDOWN_MS), { id: "due", publishOnly: false });
+
+  // Ohne gespeicherte Datei kein Publish-only.
+  assert.equal(selectClaimPick([{ ...enRendered, hasVideo: false }], now, REEL_COOLDOWN_MS), null);
+
+  // Der Abstand gilt auch für Publish-only: letzte Aktivität vor 2 h sperrt.
+  const recent = { ...enRendered, id: "recent", claimedAt: now - 2 * HOUR };
+  assert.equal(selectClaimPick([recent], now, REEL_COOLDOWN_MS), null);
+
+  // Zwei gerenderte Zeilen: die zuletzt gerenderte geht zuerst.
+  const older = {
+    ...enRendered, id: "older", claimedAt: Date.parse("2026-12-12T17:00:00Z"),
+    scheduledAt: Date.parse("2026-12-12T09:30:00Z"),
+  };
+  assert.deepEqual(selectClaimPick([older, enRendered], now, REEL_COOLDOWN_MS), { id: "en-today", publishOnly: true });
+
+  // Eine aktive Ausleihe schlägt Publish-only.
+  const held = {
+    id: "held", status: "claimed", scheduledAt: now - HOUR, leaseUntil: now + REEL_LEASE_MS,
+    claimedAt: now - 1000, publishedAt: null, hasVideo: false,
+  };
+  assert.deepEqual(selectClaimPick([enRendered, held], now, REEL_COOLDOWN_MS), { id: "held", publishOnly: false });
 });
