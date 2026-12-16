@@ -1,5 +1,11 @@
 # Agenten-Änderungen
 
+## 2026-12-16 – PR #70 gemergt + Worker-Sync: Musik-Genre-Rotation hält die 3-von-7-Grenze
+
+- Was: `workers/tenant-reels/tenant_reels/music_plan.py`: `choose_music_plan` zählt nur die letzten `GENRE_WINDOW - 1` Posts (das Fenster von 7 bildet sich inkl. der neuen Wahl) – vorher kam ein Genre in ~4,5 % der Simulationen 4× in 7 Posts vor (erlaubt: 3×). Tests in `tests/test_music_plan.py` jetzt deterministisch (41 feste Seeds inkl. Seed 6, der den Fehler reproduzierte). Geteilter Worker-Code = alle Mandanten, Wirkung nur auf die Musik-Genre-Auswahl.
+- Freigabe: Firmin, Hauptchat 16.12.2026 14:37: „#59 und #70 mergen + deployen".
+- Status: **Rollout abgeschlossen 16.12.2026.** PR #70 per Squash gemergt → Main `6805b67e`. Worker-Sync: `music_plan.py` nach `/opt/tenant-reels/app/tenant_reels/` (Blob `67fb055c…` = Main verifiziert); Tests werden nicht auf den Server deployt. Backup `/root/backups/tenant_pr70_20261216_191609/` mit ROLLBACK.md. Beweis: Worker-Suite auf dem deployten Stand 154/154 grün; Demo-Smoke (render-fake, NHY-Env, Testmodus): `test_rendered`, 45,01 s, Branding applied, LABEL_GUARD ok, Musik-Genre über den neuen Code gewählt (hiphop via owona-music). NHY bleibt im Testmodus; erster ADTEC-Live-Lauf mit neuem Stand: 17.12. 10:30.
+
 ## 2026-12-16 – Blog-Bilder: Cloudflare-Rotation statt Einzelkonto (Fix images=failed)
 
 - Was: `lib/content-gen.ts`: Die Bild-Erzeugung nutzt jetzt alle vollständigen Cloudflare-Zugangspaare (Primärpaar plus `CLOUDFLARE_ACCOUNT_ID_2..6`/`CLOUDFLARE_API_TOKEN_2..6`) in Reihenfolge und wechselt bei einem Fehlschlag (z. B. HTTP 429) auf das nächste Konto; `imagesConfigured` zählt ab einem vollständigen Paar. Neue Tests in `tests/content-gen.test.mjs` (Sammlung/Validierung/Entduplung, Wechsel bei 429, Aufgeben erst nach allen Konten). `.env.example` dokumentiert die optionalen Paare.
