@@ -8,13 +8,19 @@
 - Freigabe: Firmin, 15.12.2026 (nur PR). Kein Merge, kein Deploy.
 - Status: Pull Request offen, nicht gemergt.
 
+## 2026-12-16 – PR #70 gemergt + Worker-Sync: Musik-Genre-Rotation hält die 3-von-7-Grenze
+
+- Was: `workers/tenant-reels/tenant_reels/music_plan.py`: `choose_music_plan` zählt nur die letzten `GENRE_WINDOW - 1` Posts (das Fenster von 7 bildet sich inkl. der neuen Wahl) – vorher kam ein Genre in ~4,5 % der Simulationen 4× in 7 Posts vor (erlaubt: 3×). Tests in `tests/test_music_plan.py` jetzt deterministisch (41 feste Seeds inkl. Seed 6, der den Fehler reproduzierte). Geteilter Worker-Code = alle Mandanten, Wirkung nur auf die Musik-Genre-Auswahl.
+- Freigabe: Firmin, Hauptchat 16.12.2026 14:37: „#59 und #70 mergen + deployen".
+- Status: **Rollout abgeschlossen 16.12.2026.** PR #70 per Squash gemergt → Main `6805b67e`. Worker-Sync: `music_plan.py` nach `/opt/tenant-reels/app/tenant_reels/` (Blob `67fb055c…` = Main verifiziert); Tests werden nicht auf den Server deployt. Backup `/root/backups/tenant_pr70_20261216_191609/` mit ROLLBACK.md. Beweis: Worker-Suite auf dem deployten Stand 154/154 grün; Demo-Smoke (render-fake, NHY-Env, Testmodus): `test_rendered`, 45,01 s, Branding applied, LABEL_GUARD ok, Musik-Genre über den neuen Code gewählt (hiphop via owona-music). NHY bleibt im Testmodus; erster ADTEC-Live-Lauf mit neuem Stand: 17.12. 10:30.
+
 ## 2026-12-16 – Blog-Bilder: Cloudflare-Rotation statt Einzelkonto (Fix images=failed)
 
 - Was: `lib/content-gen.ts`: Die Bild-Erzeugung nutzt jetzt alle vollständigen Cloudflare-Zugangspaare (Primärpaar plus `CLOUDFLARE_ACCOUNT_ID_2..6`/`CLOUDFLARE_API_TOKEN_2..6`) in Reihenfolge und wechselt bei einem Fehlschlag (z. B. HTTP 429) auf das nächste Konto; `imagesConfigured` zählt ab einem vollständigen Paar. Neue Tests in `tests/content-gen.test.mjs` (Sammlung/Validierung/Entduplung, Wechsel bei 429, Aufgeben erst nach allen Konten). `.env.example` dokumentiert die optionalen Paare.
 - Warum: Die Tenant-Blogs (ADTEC 07:45, NHY 08:35) meldeten seit 15.12. `images:"failed"`. Beleg: Beide Portal-Apps nutzten nur Konto 1 der serverweiten Sechs-Konten-Rotation; ein Probe-Aufruf aus beiden Containern lieferte HTTP 429, Cloudflare-Code 4006 („daily free allocation of 10,000 neurons used up") – das Tageskontingent war morgens bereits durch die anderen Verbraucher erschöpft. ADTEC und NHY teilten sich dasselbe Konto/Token (Hash-Abgleich).
 - Wo: `lib/content-gen.ts`, `tests/content-gen.test.mjs`, `.env.example` (geteilter Code = alle Mandanten). Serverseitig zusätzlich nötig: Paare _2.._6 in den Coolify-Envs beider Apps setzen + Redeploy.
 - Freigabe: Firmin, Hauptchat 16.12.2026 07:09/07:10: „Löse diese Probleme" / „Löse auch diese Probleme".
-- Status: PR angelegt; Merge, Env-Setzung und Deploy stehen noch aus.
+- Status: **Rollout abgeschlossen 16.12.2026** (Go: Firmin, Hauptchat 16.12.2026 10:06 + 10:24: „PR #69 mergen und deployen"). PR #69 gemergt → Main `329ed6a2` (Standard-Merge-Commit des MCP-Tools statt Squash; Blob `lib/content-gen.ts` = `ac6a57ab` verifiziert). Env-Paare _2.._6 in beiden Coolify-Apps gesetzt. **Achtung Token-Zuordnung:** Die serverweiten Env-Dateien benennen die Tokens versetzt – zu Konto N (≥2) gehört das Token unter dem Namen `TOKEN_{N+1}` (Beleg: Container-Smoke 401 bei 1:1-Übernahme nach Namen; Proben (Konto N, Token N+1) = HTTP 200 für N=2..6; om-api `cfCredentialSets` bildet dieselbe Zuordnung). In den Portal-Apps steht daher unter `CLOUDFLARE_API_TOKEN_N` das Quell-Token_{N+1}. Redeploys Demo → ADTEC → NHY auf `329ed6a2` finished; Smokes: ADTEC /health 200 + Container-Probe Failover Paar 1 = 429 → Paar 2 = 200 (Bild 516.687 B); NHY /health ok + Probe Paar 1 = 200 (Bild 1.152.943 B). Backup `/root/backups/tenant_blog_cf_rotation_20261216_122003/`. Offener Endbeweis: Blog-Läufe 17.12. 07:45/08:35 (images ok statt failed).
 
 ## 2026-12-16 – Reels Publish-only-Fix (PR #58): Merge + Rollout, Slots „idle / no job" behoben
 

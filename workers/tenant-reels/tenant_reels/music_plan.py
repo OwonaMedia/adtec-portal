@@ -83,7 +83,8 @@ def choose_music_plan(
     recent_ids = {x.get("variant_id") for x in recent}
     last_genre = (hist[-1].get("genre") if hist else "") or ""
     last_mood = (hist[-1].get("mood") if hist else "") or ""
-    window = hist[-GENRE_WINDOW:]
+    # The new pick completes the window, so only the previous GENRE_WINDOW - 1 posts count.
+    window = hist[-(GENRE_WINDOW - 1):]
     counts: Dict[str, int] = {}
     for item in window:
         g = str(item.get("genre") or "")
