@@ -104,6 +104,9 @@ def pexels_video(query: str, key: str, dest: Path, rng: random.Random, timeout: 
     if not videos:
         print(f"pexels_video: keine Treffer (query={query!r})", flush=True)
         return False
+    # Treffer mischen (rng ist je Job geseedet), sonst nimmt jedes Reel denselben ersten Clip.
+    videos = list(videos)
+    rng.shuffle(videos)
     candidates = ranked_video_candidates(videos)
     if not candidates:
         print(f"pexels_video: keine brauchbare Rendition (query={query!r})", flush=True)

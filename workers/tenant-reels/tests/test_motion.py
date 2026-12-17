@@ -138,3 +138,22 @@ def test_motion_report_duration_share():
     assert m3["duration_share"] == 0.9 and m3["ok"] is True
     m4 = motion_report([], [])
     assert m4["duration_share"] == 0.0 and m4["ok"] is False
+
+
+def test_pexels_video_varies_clip_between_jobs(monkeypatch, tmp_path):
+    payload = {"videos": [{"id": i, "duration": 9, "video_files": [_file(1080, 1920, 25, f"https://cdn.example/{i}.mp4")]}
+                          for i in range(1, 11)]}
+
+    def urlopen(req, timeout=0):
+        url = req.full_url
+        if "api.pexels.com" in url:
+            return _Resp(json.dumps(payload).encode())
+        return _Resp(url.encode().ljust(6000, b"."), {"Content-Length": "6000"})
+
+    monkeypatch.setattr("tenant_reels.media.urllib.request.urlopen", urlopen)
+    picked = set()
+    for seed in range(8):
+        dest = tmp_path / f"{seed}.mp4"
+        assert media.pexels_video("construction", "fake-key", dest, random.Random(seed))
+        picked.add(dest.read_bytes())
+    assert len(picked) > 1
