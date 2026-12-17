@@ -20,6 +20,21 @@ from .quiet import in_quiet_window
 from .voice_policy import decide_voice, label_kind, label_text, platform_flags
 
 
+MOTION_TARGET = 0.9
+
+
+def motion_report(scene_durations_s, kinds) -> Dict[str, Any]:
+    """Bewegtbild-Anteil nach Dauer: Summe der Dauern aller "video"-Szenen / Gesamtdauer.
+    Ziel 0,9 (agent-hub #4) ist Messwert + Warnung, KEIN hartes Gate."""
+    durs = [float(d or 0) for d in (scene_durations_s or [])]
+    ks = list(kinds or [])
+    total = sum(durs)
+    video_s = sum(d for d, k in zip(durs, ks) if k == "video")
+    share = round(video_s / total, 4) if total > 0 else 0.0
+    return {"target": MOTION_TARGET, "video_scenes": ks.count("video"), "scenes": len(ks),
+            "duration_share": share, "ok": bool(total > 0 and share >= MOTION_TARGET)}
+
+
 def safe_id(job_id: Any) -> str:
     s = "".join(c for c in str(job_id) if c.isalnum() or c in "-_")[:48]
     return s or hashlib.sha1(str(job_id).encode()).hexdigest()[:12]
@@ -94,6 +109,12 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
         out = wd / f"{jid}.mp4"
         rr = render.render(scenes, audio, out, total=float(total), hook=str(job.get("hook") or job.get("title") or ""),
                            label=label, endcard=endcard, workdir=wd / "render")
+        motion = motion_report(rr.get("scene_durations_s"), mrep.get("kinds"))
+        if not motion["ok"]:
+            print(f"worker: MOTION_WARN tenant={cfg.tenant_id} job={jid} Bewegtbild-Anteil nach Dauer "
+                  f"{motion['duration_share']:.2f} unter Ziel {motion['target']:.2f} "
+                  f"({motion['video_scenes']}/{motion['scenes']} Video-Szenen) - kein Gate, Statusfluss unveraendert",
+                  flush=True)
         p = rr["probe"]
         if (p["width"], p["height"]) != (1080, 1920) or not (30 <= p["duration"] <= 45.5):
             raise RuntimeError(f"RENDER_GUARD size/duration {p['width']}x{p['height']} {p['duration']:.2f}s")
@@ -127,7 +148,7 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
             "branding": brand_info,
             "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
-            "scenes": mrep, "platform_ids": {}, "error": None,
+            "scenes": mrep, "motion": motion, "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})
         if voice_fit is not None:
             result["voice_fit"] = {"share": round(voice_fit["share"], 3), "speech_seconds": round(voice_fit["duration"], 2),
