@@ -113,10 +113,19 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
         public_url = cover_url = ""
         if (not cfg.test_mode) if public_copy is None else public_copy:
             cfg.public_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(out, cfg.public_dir / out.name)
+            # The public file name is ALWAYS the job id, never the processing
+            # step's file name: branding used to hand back "final.mp4" for
+            # every job, so all jobs of a tenant shared one public URL and a
+            # later render silently replaced the video that a publish-only
+            # pass then posted for an earlier job (17.12.2026: the FR roofing
+            # job f40c81a0 posted the EN video of job b6c98fb4 on Threads and
+            # YouTube). The portal stores this URL per job row; it must stay
+            # stable and unique per job for the row's whole life.
+            public_name = f"{jid}.mp4"
+            shutil.copy2(out, cfg.public_dir / public_name)
             jpg = cfg.public_dir / f"{jid}.cover.jpg"
             subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(cover), str(jpg)], check=True, capture_output=True)
-            public_url, cover_url = f"{cfg.public_base_url}/{out.name}", f"{cfg.public_base_url}/{jpg.name}"
+            public_url, cover_url = f"{cfg.public_base_url}/{public_name}", f"{cfg.public_base_url}/{jpg.name}"
         if samples_dir:
             samples_dir.mkdir(parents=True, exist_ok=True)
             shutil.copy2(cover, samples_dir / f"{cfg.tenant_id}_{lang}_{jid}_cover.png")
@@ -270,8 +279,12 @@ def portal_payload(res: Dict[str, Any], effective_live: bool) -> Dict[str, Any]:
         out.update({"videoUrl": res.get("video_url"), "coverUrl": res.get("cover_url"),
                     "durationSeconds": max(1, min(180, int(round(res.get("duration") or 1))))})
         if status == "published" and res.get("platform_ids"):
+            # "threads" must be in this list: publish() collects threads_id
+            # like the other ids, and without forwarding it a Threads-only
+            # success reported "published" with externalIds={} (17.12.2026) -
+            # the portal row then looks unposted and stays re-claimable.
             out["externalIds"] = {k.replace("_id", ""): v for k, v in res["platform_ids"].items()
-                                  if k.replace("_id", "") in ("facebook", "instagram", "youtube", "tiktok")}
+                                  if k.replace("_id", "") in ("facebook", "instagram", "youtube", "tiktok", "threads")}
         if res.get("voice_credit"):
             out["voiceCredit"] = res["voice_credit"]
             caps = res.get("captions") or {}
