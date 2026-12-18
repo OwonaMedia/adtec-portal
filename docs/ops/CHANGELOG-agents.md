@@ -1,5 +1,13 @@
 # Agenten-Änderungen
 
+## 2026-12-16 – NHY-Branding-Manifest auf enabled=true
+
+- Was: `tenants/nhy/branding.json`: `enabled` auf `true` (Stand Server seit 15.12., `TR_BRANDING_ENABLED=1`).
+- Warum: Das Manifest soll den echten Stand zeigen.
+- Wo: `tenants/nhy/branding.json`. Kein Server angefasst.
+- Freigabe: Firmin, 16.12.2026 (nur PR). Kein Merge, kein Deploy.
+- Status: Pull Request offen, nicht gemergt.
+
 ## 2026-12-16 – PR #70 gemergt + Worker-Sync: Musik-Genre-Rotation hält die 3-von-7-Grenze
 
 - Was: `workers/tenant-reels/tenant_reels/music_plan.py`: `choose_music_plan` zählt nur die letzten `GENRE_WINDOW - 1` Posts (das Fenster von 7 bildet sich inkl. der neuen Wahl) – vorher kam ein Genre in ~4,5 % der Simulationen 4× in 7 Posts vor (erlaubt: 3×). Tests in `tests/test_music_plan.py` jetzt deterministisch (41 feste Seeds inkl. Seed 6, der den Fehler reproduzierte). Geteilter Worker-Code = alle Mandanten, Wirkung nur auf die Musik-Genre-Auswahl.
