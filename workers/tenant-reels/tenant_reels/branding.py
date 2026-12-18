@@ -88,7 +88,13 @@ def apply_branding(reel: Path, cfg: Config, workdir: Path) -> Dict:
           "-i", assets["sting"], "-filter_complex", flt, "-map", "[v]", "-map", "[a]",
           "-t", f"{reel_seconds:.3f}", "-g", str(render.FPS * 2), *_CODEC, branded], "start")
     # 2) Concatenate the portrait outro (normalized to the reel format first).
-    final = workdir / "final.mp4"
+    # The output keeps the REEL's file name (the job id): the worker copies
+    # this file into the tenant's public dir under its own name, so the
+    # published URL carries the job id. A fixed name here ("final.mp4") made
+    # every branded job of a tenant share ONE public URL - a later render
+    # overwrote the file, and a publish-only pass for an earlier job then
+    # posted the wrong job's video (incident 17.12.2026, see worker.py).
+    final = workdir / reel.name
     flt2 = (
         f"[1:v]scale={render.W}:{render.H}:force_original_aspect_ratio=decrease,"
         f"pad={render.W}:{render.H}:(ow-iw)/2:(oh-ih)/2,fps={render.FPS},setsar=1,format=yuv420p[ov];"
