@@ -293,10 +293,34 @@ function sniff(bytes: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | n
   return null;
 }
 
+// Fehlschlaege der Bild-Erzeugung je Zugangspaar strukturiert protokollieren
+// (Paar-Index, HTTP-Status, Cloudflare-Fehlercodes aus dem Antwort-Body,
+// Fehlertyp bei Exceptions) – bis 17.12.2026 wurde jeder Fehler stumm
+// verschluckt, wodurch ein fehlgeschlagenes Blog-Cover (Tenant-Lauf vom
+// 17.12.2026, 22:55) nicht diagnostizierbar war. Keine Zugangsdaten im Log.
+// Das Verhalten
+// bleibt unveraendert fail-open: null erst, wenn alle Paare fehlschlagen.
+function logImageFailure(pairIndex: number, detail: string): void {
+  console.error(`generateImage: pair ${pairIndex} failed (${detail})`);
+}
+
+async function cloudflareErrorSummary(response: Response): Promise<string> {
+  try {
+    const data = JSON.parse(await response.text()) as { errors?: Array<{ code?: unknown; message?: unknown }> };
+    if (!Array.isArray(data?.errors)) return "";
+    return data.errors
+      .map((entry) => `code ${String(entry?.code ?? "?")}: ${String(entry?.message ?? "").slice(0, 200)}`)
+      .join("; ");
+  } catch {
+    return "";
+  }
+}
+
 async function generateImageWithSet(
   prompt: string,
   set: { account: string; token: string },
   fetchImpl: FetchLike,
+  pairIndex: number,
 ): Promise<{ bytes: Uint8Array; contentType: "image/jpeg" | "image/png" | "image/webp" } | null> {
   try {
     const response = await fetchImpl(
@@ -310,22 +334,36 @@ async function generateImageWithSet(
         body: JSON.stringify({ prompt: prompt.slice(0, 400) }),
       },
     );
-    if (!response.ok) return null;
+    if (!response.ok) {
+      const cfErrors = await cloudflareErrorSummary(response);
+      logImageFailure(pairIndex, `HTTP ${response.status}${cfErrors ? `, Cloudflare: ${cfErrors}` : ""}`);
+      return null;
+    }
     const type = response.headers.get("content-type") ?? "";
     if (type.startsWith("image/")) {
       const bytes = new Uint8Array(await response.arrayBuffer());
       const contentType = sniff(bytes);
-      if (!contentType || bytes.length > 4_000_000) return null;
+      if (!contentType || bytes.length > 4_000_000) {
+        logImageFailure(pairIndex, `HTTP ${response.status}, unusable image payload`);
+        return null;
+      }
       return { bytes, contentType };
     }
     const data = JSON.parse(await response.text()) as { result?: { image?: string } };
     const encoded = data.result?.image;
-    if (!encoded || encoded.length > 6_000_000) return null;
+    if (!encoded || encoded.length > 6_000_000) {
+      logImageFailure(pairIndex, `HTTP ${response.status}, no image in response`);
+      return null;
+    }
     const bytes = Uint8Array.from(Buffer.from(encoded, "base64"));
     const contentType = sniff(bytes);
-    if (!contentType || bytes.length < 32 || bytes.length > 4_000_000) return null;
+    if (!contentType || bytes.length < 32 || bytes.length > 4_000_000) {
+      logImageFailure(pairIndex, `HTTP ${response.status}, invalid image bytes`);
+      return null;
+    }
     return { bytes, contentType };
-  } catch {
+  } catch (error) {
+    logImageFailure(pairIndex, `exception ${error instanceof Error ? error.name : "unknown"}`);
     return null;
   }
 }
@@ -338,8 +376,8 @@ export async function generateImage(
   // Ist das Tageskontingent eines Kontos erschoepft (HTTP 429) oder ein
   // Konto defekt, wird das naechste Zugangspaar versucht statt aufzugeben.
   // Erst wenn alle Paare fehlschlagen, bleibt das Ergebnis null.
-  for (const set of imageCredentialSets(env)) {
-    const image = await generateImageWithSet(prompt, set, fetchImpl);
+  for (const [pairIndex, set] of imageCredentialSets(env).entries()) {
+    const image = await generateImageWithSet(prompt, set, fetchImpl, pairIndex);
     if (image) return image;
   }
   return null;
