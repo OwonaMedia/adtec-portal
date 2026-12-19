@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { nextAuthor } from "./authors";
 import { applyAuthorNotice, hostsFromSite, gateArticle, gateCaption, noticeForAuthor } from "./caption-gate";
-import { completeDraft, generateImage, generationPrompt, imagesConfigured, llmConfigured, withImageContext } from "./content-gen";
+import { completeDraft, generateCoverWithRepair, generationPrompt, imagesConfigured, llmConfigured, withImageContext } from "./content-gen";
 import { renderMarkdown, slugify } from "./markdown";
 import { loadSocialConfig, type SocialConfig } from "./social-config";
 import { publishPost } from "./social-adapters";
@@ -86,7 +86,13 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       return { ok: true, generated: 0, llm: "invalid" };
     }
     if (categoryHint) draft.categorySlug = categoryHint;
-    const image = imagesConfigured(env) ? await generateImage(safeImagePrompt(draft.imagePrompt, cfg.imageContext), env) : null;
+    // Bild-Station mit Cover-Reparatur (Repair Stufe 1): ein fehlgeschlagener
+    // Erst-Durchlauf bekommt genau einen Zweitversuch vor der Transaktion;
+    // der Erfolg wird unten als images:"repaired" sichtbar.
+    const coverResult = imagesConfigured(env)
+      ? await generateCoverWithRepair(safeImagePrompt(draft.imagePrompt, cfg.imageContext), env)
+      : { image: null, repaired: false, passes: 0 };
+    const image = coverResult.image;
     await sql.begin(async (tx) => {
       let cover: string | null = null;
       if (image) {
@@ -163,7 +169,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       await attachReels(tx, env, publishedReels);
       await tx`update content_topics set status = 'generated', note = null where id = ${topic.id}`;
     });
-    return { ok: true, generated: 1, llm: "ready", images: image ? "stored" : imagesConfigured(env) ? "failed" : "not_configured" };
+    return { ok: true, generated: 1, llm: "ready", images: image ? (coverResult.repaired ? "repaired" : "stored") : imagesConfigured(env) ? "failed" : "not_configured" };
   } catch (error) {
     logJobError("blog job failed", error);
     try {

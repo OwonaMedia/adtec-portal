@@ -382,3 +382,37 @@ export async function generateImage(
   }
   return null;
 }
+
+export type CoverResult = {
+  image: { bytes: Uint8Array; contentType: "image/jpeg" | "image/png" | "image/webp" } | null;
+  repaired: boolean;
+  passes: number;
+};
+
+// Cover-Reparatur an der Bild-Station des Blog-Generators (Repair Stufe 1,
+// Mandanten, 19.12.2026): Schlaegt die Cover-Erzeugung trotz voller
+// Paar-Rotation fehl, genau EIN Zweitdurchlauf mit identischem Prompt –
+// noch vor dem Insert, damit kein Beitrag ohne Cover entsteht, wenn ein
+// einzelner Durchlauf nur kurz hakt. Der Erfolg wird im Job-Ergebnis als
+// images:"repaired" sichtbar statt still als "failed" bei generated:1.
+// Strukturierte Protokoll-Zeilen (Station/Signatur/Korrektur/Ergebnis)
+// als Datenquelle eines spaeteren Repair-Gedaechtnisses; keine
+// Zugangsdaten im Log. Mandanten-Trennung: Der Blog-Lauf laeuft je Mandant
+// in eigener Konfiguration/eigenem Log, das Protokoll bleibt dort.
+export async function generateCoverWithRepair(
+  prompt: string,
+  env: NodeJS.ProcessEnv,
+  fetchImpl: FetchLike = fetch,
+): Promise<CoverResult> {
+  if (imageCredentialSets(env).length === 0) return { image: null, repaired: false, passes: 0 };
+  const first = await generateImage(prompt, env, fetchImpl);
+  if (first) return { image: first, repaired: false, passes: 1 };
+  console.error("blog cover repair: station=image signature=cover_generation_failed correction=second_pass result=attempting");
+  const second = await generateImage(prompt, env, fetchImpl);
+  if (second) {
+    console.error("blog cover repair: station=image signature=cover_generation_failed correction=second_pass result=repaired");
+    return { image: second, repaired: true, passes: 2 };
+  }
+  console.error("blog cover repair: station=image signature=cover_generation_failed correction=second_pass result=failed");
+  return { image: null, repaired: false, passes: 2 };
+}
