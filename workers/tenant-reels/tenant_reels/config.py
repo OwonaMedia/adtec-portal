@@ -49,6 +49,7 @@ class Config:
     cf_account_id: str = ""
     cf_api_token: str = field(default="", repr=False)
     pexels_key: str = field(default="", repr=False)
+    pixabay_key: str = field(default="", repr=False)  # zweiter Stock-Video-Pool; leer = fail-open nur Pexels
     asset_dirs: List[str] = field(default_factory=list)
     music_url: str = "http://127.0.0.1:8001"
     music_token: str = field(default="", repr=False)
@@ -133,6 +134,7 @@ class Config:
             cf_account_id=g("CLOUDFLARE_ACCOUNT_ID"),
             cf_api_token=g("CLOUDFLARE_API_TOKEN"),
             pexels_key=g("PEXELS_API_KEY"),
+            pixabay_key=g("PIXABAY_API_KEY"),
             asset_dirs=[p for p in g("TR_ASSET_DIRS", f"/opt/tenant-reels/assets/{tenant}:/opt/tenant-reels/assets/_shared").split(":") if p],
             music_url=g("TR_MUSIC_URL", "http://127.0.0.1:8001").rstrip("/"),
             music_token=g("MCP_API_TOKEN"),
