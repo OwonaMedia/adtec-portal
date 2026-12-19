@@ -1,9 +1,9 @@
 {
   "feature": "reel-branding",
-  "enabled": false,
+  "enabled": true,
   "flagEnv": "TR_BRANDING_ENABLED",
   "serverAssetDir": "/opt/tenant-reels/assets/adtec/branding",
-  "note": "Intro/Outro-Branding des Reel-Workers (Mechanismus: geteilter Worker-Code). Die Binär-Assets liegen serverseitig im serverAssetDir, nicht im Repo (Medien gehören nicht in den Code-Bestand; der Worker liest sie zur Laufzeit aus dem Mandanten-Verzeichnis). Aktivierung ist ein eigener Schritt mit Go: Dateien unter den Zielnamen ablegen + TR_BRANDING_ENABLED=1 in /etc/tenant-reels/adtec.env. Stand der Master: 13.12.2026, Outro-Ton = finale Bass-Fassung des Klang-Logos.",
+  "note": "Intro/Outro-Branding des Reel-Workers (Mechanismus: geteilter Worker-Code). Die Binär-Assets liegen serverseitig im serverAssetDir, nicht im Repo (Medien gehören nicht in den Code-Bestand; der Worker liest sie zur Laufzeit aus dem Mandanten-Verzeichnis). Aktivierung ist ein eigener Schritt mit Go: Dateien unter den Zielnamen ablegen + TR_BRANDING_ENABLED=1 in /etc/tenant-reels/adtec.env. Stand der Master: 13.12.2026, Outros: Handle-Fassung vom 15.12.2026; Outro-Ton = finale Bass-Fassung des Klang-Logos.",
   "files": {
     "bug.png": {
       "sha256": "18c2c7529622c531f128f033c65b5c86aa5209b5df431875321e73119be1b14a",
@@ -16,13 +16,13 @@
       "source": "Klang-Logo, finale Bass-Fassung (4,8 s, -14 LUFS)"
     },
     "outro-portrait.mp4": {
-      "sha256": "705464588ee104a54298d9129f7d223ff5bcfdae2c447909c419475d666379be",
-      "bytes": 354607,
+      "sha256": "11795c9c875b4cad882d24a91ea1a692f2ea4460d6a6c1816db78da816e05b5f",
+      "bytes": 363178,
       "source": "Intro/Outro-Master Hochformat 1080x1920 (Reel-Outro, vom Worker genutzt)"
     },
     "outro-landscape.mp4": {
-      "sha256": "6dcfc2e1b5431aac1fcc7219b4f3bf01e04b49310014d69d589ca461bd343d2b",
-      "bytes": 434118,
+      "sha256": "2ba1c531f4ea05e957f0e89bf9003bfec60943ead753b3f6a1a411d079c6bc53",
+      "bytes": 446331,
       "source": "Intro/Outro-Master Querformat 1920x1080 (nur Langformat; vom Reel-Worker nicht genutzt, hier nur der Vollständigkeit halber verzeichnet)"
     }
   }
