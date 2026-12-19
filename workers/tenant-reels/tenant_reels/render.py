@@ -179,42 +179,71 @@ def _ocr_lang(label: str, available: Optional[Sequence[str]] = None) -> str:
     return "eng"
 
 
+# OCR measurement variants for the label proof. The raw plate crops at 2x/3x are the
+# historical readings; the enhanced readings (contrast-normalised grayscale, plus its
+# inverse) exist because bright, high-variance stock texture shining through the 60 %
+# plate can fall below Tesseract's internal threshold on the raw crop (FR end frames
+# at NHY, first seen 2026-12-15: notice visible, raw OCR reads nothing). Taking the
+# best hit count over variants is a MEASUREMENT improvement only: the pass threshold
+# is unchanged, and a notice that is not in the picture scores 0 in every variant.
+OCR_VARIANTS = (
+    ("raw2", "{plate},scale=iw*2:ih*2"),
+    ("raw3", "{plate},scale=iw*3:ih*3"),
+    ("enh3", "{plate},scale=iw*3:ih*3,format=gray,eq=contrast=1.6:brightness=0.04,curves=all='0/0 0.45/0 0.55/1 1/1'"),
+    ("enh3_inv", "{plate},scale=iw*3:ih*3,format=gray,eq=contrast=1.6:brightness=0.04,curves=all='0/0 0.45/0 0.55/1 1/1',negate"),
+)
+
+
+def _run_ocr(img: Path, lang: str, runner=subprocess.run) -> Optional[str]:
+    """One tesseract reading; None when the reading itself fails (timeout/crash).
+
+    A timed-out reading must not crash the guard (seen 2026-12-19 under load: the 60 s
+    subprocess timeout raised TimeoutExpired out of verify_label): it counts as no
+    reading for that variant, the remaining variants still run, and if every variant
+    fails the frame scores 0 hits - the guard stays fail-closed.
+    """
+    try:
+        r = runner(["tesseract", str(img), "-", "-l", lang, "--psm", "6"],
+                   capture_output=True, text=True, timeout=60)
+    except Exception:
+        return None
+    return r.stdout or ""
+
+
+def _best_hits(words: Sequence[str], texts: Sequence[Optional[str]]) -> int:
+    return max((_count_hits(words, t) for t in texts if t is not None), default=0)
+
+
 def verify_label(video: Path, label: str, workdir: Path) -> Dict:
     """Proof that the AI notice is burned into the picture at t=1 s and near the end (OCR, pixel check as fallback)."""
     res = {"ok": False, "method": None, "frames": {}}
     dur = probe(video)["duration"]
     words = _label_words(label)
     lang = _ocr_lang(label)
+    pcrop = f"crop={LABEL_PLATE[2]}:{LABEL_PLATE[3]}:{LABEL_PLATE[0]}:{LABEL_PLATE[1]}"
     for name, t in (("start", 1.0), ("end", dur - 1.5)):
         fr = extract_frame(video, t, workdir / f"label_{name}.png")
-        crop = workdir / f"label_{name}_crop.png"
-        # Crop exactly the label plate (LABEL_PLATE): the notice lives entirely inside it,
-        # and the undarkened stock texture outside the plate derails Tesseract's page
-        # segmentation on bright scenes (evidence: tenant pipeline render fake-fr-paving-0003 -
-        # the full-width crop read nothing, the plate crop read the full label).
-        pcrop = f"crop={LABEL_PLATE[2]}:{LABEL_PLATE[3]}:{LABEL_PLATE[0]}:{LABEL_PLATE[1]}"
-        subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"{pcrop},scale=iw*2:ih*2", str(crop)],
-                       check=True, capture_output=True, timeout=60)
         if shutil.which("tesseract"):
-            # Two magnifications (2x + 3x), best reading counts: Tesseract's yield on the
-            # small label type is scale-sensitive over bright stock textures shining
-            # through the plate (evidence: tenant job b25ec731 - FR end frame only reads at
-            # 3x, the EN label on the same texture only at 2x). A missing notice scores
-            # 0 at both magnifications, so the guard keeps its strength.
-            crop3 = workdir / f"label_{name}_crop3.png"
-            subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"{pcrop},scale=iw*3:ih*3", str(crop3)],
-                           check=True, capture_output=True, timeout=60)
-            hit = 0
-            for c in (crop, crop3):
-                r = subprocess.run(["tesseract", str(c), "-", "-l", lang, "--psm", "6"], capture_output=True, text=True, timeout=60)
-                hit = max(hit, _count_hits(words, r.stdout or ""))
-            res["frames"][name] = {"words_found": hit, "words_expected": len(words)}
+            texts: List[Optional[str]] = []
+            detail: Dict[str, object] = {}
+            for vname, vfilter in OCR_VARIANTS:
+                crop = workdir / f"label_{name}_{vname}.png"
+                subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", vfilter.format(plate=pcrop), str(crop)],
+                               check=True, capture_output=True, timeout=60)
+                txt = _run_ocr(crop, lang)
+                texts.append(txt)
+                detail[vname] = _count_hits(words, txt) if txt is not None else "no_reading"
+            hit = _best_hits(words, texts)
+            res["frames"][name] = {"words_found": hit, "words_expected": len(words), "variants": detail}
             res["lang"] = lang
             res["method"] = "ocr"
             if hit < max(1, len(words) // 2):
                 return res
         else:
             res["method"] = "pixel"
+            crop = workdir / f"label_{name}_crop.png"
+            subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", f"{pcrop},scale=iw*2:ih*2", str(crop)],
+                           check=True, capture_output=True, timeout=60)
             g = subprocess.run(["ffmpeg", "-nostdin", "-i", str(crop), "-vf", "format=gray,signalstats,metadata=print", "-f", "null", "-"],
                                capture_output=True, text=True, timeout=60).stderr
             res["frames"][name] = {"stats": [l for l in g.splitlines() if "YAVG" in l][:1]}
