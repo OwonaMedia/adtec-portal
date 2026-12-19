@@ -17,6 +17,15 @@ VIDEO_MAX_BYTES = 60_000_000  # HEAD-Groessenpruefung: groessere Renditions werd
 VIDEO_MIN_S = 4.0             # Mindest-Clipdauer in Sekunden
 DEFAULT_QUERIES = ("construction site", "concrete blocks", "house building", "bricklayer", "building materials",
                    "architecture facade", "renovation", "cement mixer")
+# Atmosphaeren-Stufe (Firmin 19.12.2026): Ist der thematische Pool duenn, duerfen
+# themenfremde, aber stimmungs passende Clips fuellen (Licht/Wetter/Landschaft/
+# Textur) – lieber ein stimmiges Fremd-Video als ein leerer Slot. Diese Begriffe
+# laufen erst, wenn die thematischen Queries nicht genug Szenen liefern, und
+# ihre Szenen werden im Report als scene_source="atmospheric" markiert.
+ATMOSPHERIC_QUERIES = ("golden hour skyline", "dramatic clouds sky", "rain over rooftops",
+                       "aerial landscape morning", "sunset over town", "morning fog landscape",
+                       "dust road africa landscape", "river aerial view", "storm clouds timelapse",
+                       "sunlight through trees")
 
 
 def list_assets(dirs: Sequence[str]) -> List[Path]:
@@ -157,20 +166,26 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
     """Return (scene files, report). ai count is capped at min(cfg.ai_max, AI_HARD_CAP).
 
     Reihenfolge je Szenen-Slot: zuerst Video (pexels_video, wenn cfg.pexels_key gesetzt),
-    dann Foto-Fallback (pexels_photo), dann lokale Assets, dann Reuse-Auffuellung.
+    dann Foto-Fallback (pexels_photo), dann – bei duennem Themen-Pool – die
+    Atmosphaeren-Stufe (ATMOSPHERIC_QUERIES, Video vor Foto), dann lokale Assets,
+    dann Reuse-Auffuellung.
     report["kinds"] haelt je Szene "video"/"photo" in Szenen-Reihenfolge (auch nach Reuse),
-    report["video"] die Anzahl der Video-Szenen."""
+    report["video"] die Anzahl der Video-Szenen, report["scene_source"] je Szene
+    "thematic"/"atmospheric"/"local"/"ai" (Firmin 19.12.2026: atmosphaerisch
+    gefuellte Szenen muessen erkennbar sein)."""
     workdir.mkdir(parents=True, exist_ok=True)
     seed = hashlib.sha256(str(job.get("id", "")).encode()).hexdigest()
     rng = random.Random(seed)
     n = cfg.scenes
-    report = {"ai": 0, "stock": 0, "local": 0, "video": 0, "kinds": []}
+    report = {"ai": 0, "stock": 0, "local": 0, "video": 0, "atmospheric": 0, "kinds": [], "scene_source": []}
     scenes: List[Path] = []
     kinds: List[str] = []
+    sources: List[str] = []
 
-    def _add(path: Path, kind: str) -> None:
+    def _add(path: Path, kind: str, source: str = "thematic") -> None:
         scenes.append(path)
         kinds.append(kind)
+        sources.append(source)
         if kind == "video":
             report["video"] += 1
 
@@ -178,7 +193,7 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
     if cap and (job.get("image_prompt") or job.get("title")):
         d = workdir / "scene_ai.jpg"
         if flux_fn(str(job.get("image_prompt") or f"Photo, {job.get('title')}, construction, no text, no people"), cfg, d):
-            _add(d, "photo")
+            _add(d, "photo", "ai")
             report["ai"] += 1
     kw = [str(k) for k in (job.get("keywords") or []) if k]
     queries = (kw[:3] + list(DEFAULT_QUERIES)) if kw else list(DEFAULT_QUERIES)
@@ -196,20 +211,41 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
             if pexels_fn(q, cfg.pexels_key, d, rng):
                 _add(d, "photo")
                 report["stock"] += 1
+        if len(scenes) < n:
+            # Atmosphaeren-Stufe: themenfremde, stimmungs passende Clips,
+            # bevor lokale Assets/Wiederholungen den Slot fuellen muessen.
+            atmos = list(ATMOSPHERIC_QUERIES)
+            rng.shuffle(atmos)
+            for j, q in enumerate(atmos):
+                if len(scenes) >= n:
+                    break
+                dv = workdir / f"scene_atmo_{j}.mp4"
+                if video_fn(q, cfg.pexels_key, dv, rng):
+                    _add(dv, "video", "atmospheric")
+                    report["atmospheric"] += 1
+                    continue
+                d = workdir / f"scene_atmo_{j}.jpg"
+                if pexels_fn(q, cfg.pexels_key, d, rng):
+                    _add(d, "photo", "atmospheric")
+                    report["atmospheric"] += 1
+            if report["atmospheric"]:
+                print(f"pick_scenes: Atmosphaeren-Stufe aktiv – {report['atmospheric']} Szene(n) "
+                      f"stimmungsbasiert gefuellt (scene_source=atmospheric)", flush=True)
     local = list_assets(cfg.asset_dirs)
     rng.shuffle(local)
     for f in local:
         if len(scenes) >= n:
             break
-        _add(f, "video" if f.suffix.lower() in EXT_VID else "photo")
+        _add(f, "video" if f.suffix.lower() in EXT_VID else "photo", "local")
         report["local"] += 1
     if len({str(s) for s in scenes}) < 3:
         raise RuntimeError("fewer than 3 distinct scene sources (set PEXELS_API_KEY or fill TR_ASSET_DIRS)")
     i = 0
     while len(scenes) < n:  # reuse, never more than 2x each
-        _add(scenes[i % len(scenes)], kinds[i % len(kinds)])
+        _add(scenes[i % len(scenes)], kinds[i % len(kinds)], sources[i % len(sources)])
         i += 1
-    scenes, kinds = scenes[:n], kinds[:n]
+    scenes, kinds, sources = scenes[:n], kinds[:n], sources[:n]
     report["kinds"] = kinds
+    report["scene_source"] = sources
     report["video"] = kinds.count("video")
     return scenes, report
