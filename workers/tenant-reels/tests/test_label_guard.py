@@ -66,3 +66,40 @@ def test_ocr_lang_selection():
     assert _ocr_lang(FR_GENERIC, available=["eng", "osd"]) == "eng"
     assert _ocr_lang(EN_GENERIC, available=["eng", "fra"]) == "eng"
     assert _ocr_lang(EN_IMAGES, available=["eng", "fra"]) == "eng"
+
+
+# --- Bright-scene measurement variants (2026-12-19) ---
+
+import subprocess as _sp
+
+from tenant_reels.render import OCR_VARIANTS, _best_hits, _run_ocr
+
+
+def test_ocr_variants_cover_raw_and_enhanced():
+    names = [n for n, _ in OCR_VARIANTS]
+    assert names == ["raw2", "raw3", "enh3", "enh3_inv"]
+    # Every variant crops exactly the label plate and scales; enhanced ones normalise.
+    for _, vf in OCR_VARIANTS:
+        assert "{plate}" in vf and "scale=" in vf
+    assert "curves" in OCR_VARIANTS[2][1]
+    assert "negate" in OCR_VARIANTS[3][1]
+
+
+def test_run_ocr_timeout_is_no_reading_not_crash():
+    def boom(*a, **k):
+        raise _sp.TimeoutExpired(cmd="tesseract", timeout=60)
+    assert _run_ocr("x.png", "eng", runner=boom) is None
+
+    class R:
+        stdout = "Voix generee par IA"
+    assert _run_ocr("x.png", "eng", runner=lambda *a, **k: R()) == "Voix generee par IA"
+
+
+def test_best_hits_takes_best_variant_and_stays_fail_closed():
+    words = _label_words(FR_GENERIC)
+    # Raw reading shredded by bright texture, enhanced reading intact -> best counts.
+    assert _best_hits(words, ["Mesh olx par A", "Voix generee par IA"]) == 2
+    # No variant read anything -> 0 (missing notice still fails the guard).
+    assert _best_hits(words, [None, None]) == 0
+    assert _best_hits(words, ["Pflastersteine Baustelle", "Beton Kies"]) == 0
+    assert _best_hits(words, []) == 0
