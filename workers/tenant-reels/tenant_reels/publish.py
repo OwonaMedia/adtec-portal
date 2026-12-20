@@ -18,11 +18,15 @@ PLATFORMS = ("facebook", "instagram", "youtube", "tiktok", "threads")
 def enrich_captions(cfg: Config, caption: str, captions=None, title: str = "", topic_terms=None, lang: str = "en"):
     """Run the live hashtag lookup per platform just before posting.
 
-    Returns (captions_dict, {"platform": {"tags": [...], "source": ...}}).
-    The lookup itself never raises (hard fallback to the original caption,
-    source="static"), so posting can never fail because of it. The info
-    dict is only logged / returned by publish(); the portal result schema
-    is unchanged.
+    Returns (captions_dict, {"platform": {"tags": [...], "source": ...,
+    "reason": ...}}). The reason says why a platform stayed "static"
+    (no_provider / provider_error / no_candidates / all_filtered), so a
+    run record is a proof, not just an outcome. The lookup itself never
+    raises (hard fallback to the original caption, source="static"), so
+    posting can never fail because of it. The info dict is only logged /
+    returned by publish(); the portal result schema is unchanged. Also
+    used as the test-mode dry run (worker.process_job): same record,
+    no posting.
     """
     caps = captions or {}
     terms = list(topic_terms) if topic_terms else derive_topic_terms(title)

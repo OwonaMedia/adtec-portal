@@ -1,4 +1,7 @@
-"""One job: fetch -> render -> (report). In test mode nothing is posted and nothing is sent to social APIs."""
+"""One job: fetch -> render -> (report). In test mode nothing is posted;
+the only external call is the read-only hashtag lookup, which runs as a
+dry run so a test_rendered job carries the same per-platform hashtag
+provenance (source + reason) a live publish would produce."""
 from __future__ import annotations
 
 import dataclasses
@@ -33,6 +36,23 @@ def motion_report(scene_durations_s, kinds) -> Dict[str, Any]:
     share = round(video_s / total, 4) if total > 0 else 0.0
     return {"target": MOTION_TARGET, "video_scenes": ks.count("video"), "scenes": len(ks),
             "duration_share": share, "ok": bool(total > 0 and share >= MOTION_TARGET)}
+
+
+def dry_run_hashtags(cfg: Config, caption: str, captions, title: str, keywords, lang: str) -> Dict[str, Any]:
+    """Test-mode dry run of the publish-time hashtag lookup.
+
+    Returns the same per-platform {"tags", "source", "reason"} record a
+    live publish produces, without posting anything. Never raises: even
+    a failure of the dry run itself is recorded as provenance
+    (source="static", reason="lookup_error"), not as a job failure.
+    """
+    try:
+        _caps, info = pub.enrich_captions(
+            cfg, caption, captions=captions, title=title,
+            topic_terms=derive_topic_terms(title, keywords), lang=lang)
+        return info
+    except Exception:  # noqa: BLE001 - provenance must never fail a job
+        return {p: {"tags": [], "source": "static", "reason": "lookup_error"} for p in pub.PLATFORMS}
 
 
 def safe_id(job_id: Any) -> str:
@@ -169,6 +189,12 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
                 result["voice_fit"]["share_final"] = round(final / float(total), 3)
             if pause_info:
                 result["voice_fit"]["pause_compression"] = pause_info
+        if cfg.test_mode:
+            # Dry run of the publish-time hashtag lookup: no posting, but
+            # the per-platform source + reason lands in result.json, so a
+            # test-mode run proves which tags each platform WOULD get.
+            result["hashtag_lookup"] = dry_run_hashtags(
+                cfg, caps["default"], caps, str(job.get("title") or ""), job.get("keywords"), lang)
         if not cfg.test_mode:
             pr = pub.publish(cfg, out, caps["default"], public_url, str(job.get("title") or ""), captions=caps,
                              topic_terms=derive_topic_terms(str(job.get("title") or ""), job.get("keywords")), lang=lang)
@@ -206,6 +232,13 @@ def publish_only_job(job: Dict[str, Any], cfg: Config, *, downloader=None) -> Di
                    "duration": job.get("duration_seconds") or 0,
                    "platform_ids": {f"{k}_id": v for k, v in existing.items()}})
     if cfg.test_mode:
+        # Same dry run as process_job: prove the hashtag provenance for
+        # the stored captions without downloading or posting anything.
+        caps0 = job.get("captions") if isinstance(job.get("captions"), dict) else {}
+        caps0 = {**caps0, "default": caps0.get("facebook") or caps0.get("instagram") or str(job.get("caption") or "")}
+        result["hashtag_lookup"] = dry_run_hashtags(
+            cfg, caps0["default"], caps0, str(job.get("title") or ""), job.get("keywords"),
+            str(job.get("lang") or "en"))
         result["status"] = "test_rendered"
         return result
     wd = cfg.work_dir / "jobs" / jid

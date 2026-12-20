@@ -25,6 +25,8 @@ Jede Plattform hat zusätzlich einen eigenen Schalter. Fehlt er, ist er nicht an
 
 Texte und Bilder: `DEEPSEEK_API_KEY` (OpenAI-kompatible API, `https://api.deepseek.com/chat/completions`). Bilder: `CLOUDFLARE_ACCOUNT_ID` und `CLOUDFLARE_API_TOKEN` (Workers AI). Fehlt ein Schlüssel, tut der jeweilige Schritt nichts und der Job antwortet trotzdem mit 200.
 
+Hashtag-Lookup (Blog-Lauf): `YOUTUBE_API_KEY` (YouTube Data API v3, nur lesend). Der Blog-Lauf ersetzt vor dem Einreihen der Social-Posts die Hashtag-Zeile jeder Caption durch ein themenpassendes Set aus dem Live-Lookup (Suchbegriffe aus Blog-Titel und Thema), Reihenfolge: frischer Cache (24 h, Datei `HASHTAG_CACHE_FILE`, Standard `.hashtag_cache.json` im Arbeitsverzeichnis) → Live-Lookup → unveränderte Caption. Quelle und Grund (`youtube`/`cache`/`static` + `reason`) stehen je Post in `social_posts.hashtag_meta` (Migration 0031) und als Zähler im Job-Ergebnis (`hashtags`). Ohne `YOUTUBE_API_KEY` bleibt jede Caption statisch und der Vermerk sagt ehrlich `no_provider`. Der Key gehört dem Mandanten (eigenes Google-Konto, Regel vom 14.12.2026) und wird vom Eigentümer serverseitig eingetragen, nie über Chat oder Repo.
+
 ## Plattformen einrichten
 
 Die Handles und Board-IDs in `tenants/<id>/social.json` sind Platzhalter mit dem Vorsatz `TODO_`. Sie sind keine Geheimnisse und keine echten IDs.
