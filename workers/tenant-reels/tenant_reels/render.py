@@ -183,7 +183,7 @@ def _ocr_lang(label: str, available: Optional[Sequence[str]] = None) -> str:
 # historical readings; the enhanced readings (contrast-normalised grayscale, plus its
 # inverse) exist because bright, high-variance stock texture shining through the 60 %
 # plate can fall below Tesseract's internal threshold on the raw crop (FR end frames
-# at NHY, first seen 2026-12-15: notice visible, raw OCR reads nothing). Taking the
+# at the second tenant, first seen 2026-12-15: notice visible, raw OCR reads nothing). Taking the
 # best hit count over variants is a MEASUREMENT improvement only: the pass threshold
 # is unchanged, and a notice that is not in the picture scores 0 in every variant.
 OCR_VARIANTS = (
