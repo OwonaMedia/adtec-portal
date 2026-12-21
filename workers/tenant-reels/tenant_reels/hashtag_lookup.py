@@ -6,6 +6,20 @@ consists solely of #-tokens) with a fresher, topic-matching set built from
 live providers. Every other line - title, article/"Link in bio" line and
 the AI notice - stays byte-identical.
 
+Fallback order (documented, do not reorder silently):
+  1. fresh cache entry (<= 24 h) - the cache only ever stores results of
+     a previous LIVE lookup, so a cache hit is yesterday's live result,
+     not a static list;
+  2. live providers (YouTube Data API, optional IG hashtag search);
+  3. the original caption unchanged (source="static").
+
+Every result carries a "reason" next to the "source", so a run record
+shows WHY a caption stayed static (no provider configured, provider
+error, no candidates, all candidates filtered) instead of just THAT it
+did. Provider errors are recorded by exception TYPE NAME ONLY - never by
+message: provider URLs contain the API key, and an error string could
+leak it into logs/results.
+
 HARD RULE: any exception or timeout in a lookup/provider means "keep the
 original caption" (source="static"). Posting must never fail because of
 the hashtag lookup.
@@ -236,12 +250,15 @@ def _call_provider(fn, topic_terms: Sequence[str], lang: str) -> List[str]:
 
 
 def enrich_caption(caption, platform, topic_terms, core_tags, providers, cache, now, lang: str = "en"):
-    """-> (new_caption, {"tags": [...], "source": "youtube|ig|cache|static"}).
+    """-> (new_caption, {"tags": [...], "source": "youtube|ig|cache|static",
+    "reason": "ok|cache_hit|no_provider|provider_error|no_candidates|
+    all_filtered|lookup_error", ...}).
 
     Only the hashtag line of `caption` is replaced. `core_tags` (the tags
     of the original caption) always come first, in their original order;
     provider tags fill up to the channel limit. On ANY failure the
-    original caption is returned unchanged with source="static".
+    original caption is returned unchanged with source="static" and a
+    reason that says why.
     """
     original = caption or ""
     core_in = [str(t).strip() for t in (core_tags or []) if str(t).strip()]
@@ -249,7 +266,7 @@ def enrich_caption(caption, platform, topic_terms, core_tags, providers, cache, 
         return _enrich(original, platform, list(topic_terms or []), core_in,
                        providers, cache, now, lang)
     except Exception:  # noqa: BLE001 - hard rule: lookup never breaks posting
-        return original, {"tags": core_in, "source": "static"}
+        return original, {"tags": core_in, "source": "static", "reason": "lookup_error"}
 
 
 def _enrich(caption, platform, topic_terms, core_tags, providers, cache, now, lang):
@@ -262,12 +279,15 @@ def _enrich(caption, platform, topic_terms, core_tags, providers, cache, now, la
     key = HashtagCache.key(lang, topic_terms)
     candidates: List[str] = []
     source = "static"
+    reason = ""
+    provider_errors: List[str] = []
     entry = _cache_get(cache, key, now)
     if entry is not None:
         candidates = filter_candidates(entry.get("tags") or [], topic_terms, exclude=core)
         if candidates:
-            source = "cache"
+            source, reason = "cache", "cache_hit"
     if not candidates:
+        usable_providers = []
         for item in providers or []:
             if isinstance(item, (tuple, list)) and len(item) == 2:
                 given, fn = str(item[0]), item[1]
@@ -275,19 +295,38 @@ def _enrich(caption, platform, topic_terms, core_tags, providers, cache, now, la
                 given, fn = str(item.get("name", "")), item["fn"]
             else:
                 given, fn = "", item
-            if not callable(fn):
-                continue
+            if callable(fn):
+                usable_providers.append((given, fn))
+        if not usable_providers:
+            reason = "no_provider"
+        saw_raw = False
+        for given, fn in usable_providers:
             try:
                 raw = _call_provider(fn, topic_terms, lang)
-            except Exception:  # noqa: BLE001 - try the next provider, else static
+            except Exception as e:  # noqa: BLE001 - try the next provider, else static
+                # Type name ONLY: the message can contain the request URL
+                # including the API key - it must never reach a log/result.
+                provider_errors.append(f"{_provider_name(fn, given)}:{type(e).__name__}")
                 continue
+            if raw:
+                saw_raw = True
             usable = filter_candidates(raw, topic_terms, exclude=core)
             if usable:
-                candidates, source = usable, _provider_name(fn, given)
+                candidates, source, reason = usable, _provider_name(fn, given), "ok"
                 _cache_put(cache, key, usable, source, now)
                 break
+        if not candidates and not reason:
+            if saw_raw:
+                reason = "all_filtered"
+            elif provider_errors:
+                reason = "provider_error"
+            else:
+                reason = "no_candidates"
     if not candidates:
-        return caption, {"tags": list(core_tags), "source": "static"}
+        info: Dict = {"tags": list(core_tags), "source": "static", "reason": reason or "no_candidates"}
+        if provider_errors:
+            info["provider_errors"] = provider_errors
+        return caption, info
 
     final: List[str] = []
     seen = set()
@@ -305,9 +344,9 @@ def _enrich(caption, platform, topic_terms, core_tags, providers, cache, now, la
     for i, line in enumerate(lines):
         if _is_hashtag_line(line):
             lines[i] = " ".join(final)
-            return "\n".join(lines), {"tags": final, "source": source}
+            return "\n".join(lines), {"tags": final, "source": source, "reason": reason}
     new_caption = caption + ("\n" if caption.endswith("\n") or not caption else "\n\n") + " ".join(final) if caption else " ".join(final)
-    return new_caption, {"tags": final, "source": source}
+    return new_caption, {"tags": final, "source": source, "reason": reason}
 
 
 def _get_json(url: str, timeout: float = PROVIDER_TIMEOUT_SECONDS, opener=None):

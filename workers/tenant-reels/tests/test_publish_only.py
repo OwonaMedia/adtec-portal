@@ -183,3 +183,18 @@ def test_publish_skips_only_the_named_channels(tmp_path, monkeypatch):
     assert "fb_ig_rc" not in out and "youtube_rc" not in out
     assert out["threads"] == {"status": "skipped", "reason": "already_posted"}
     assert out["skipped"] == ["facebook", "threads", "youtube"]
+
+
+def test_publish_only_test_mode_records_hashtag_provenance(tmp_path):
+    # Test-Modus: kein Download, kein Posten - aber der Hashtag-Trockenlauf
+    # laeuft und das Ergebnis traegt Quelle + Grund je Plattform. Ohne
+    # konfigurierten YOUTUBE_API_KEY ist der ehrliche Befund no_provider.
+    c = cfg(TR_WORK_DIR=str(tmp_path))  # REELS_TEST_MODE defaults to on
+    client = Client({"mode": "live", "reel": publish_reel()})
+    res = worker.run_once(c, client, now=NOW)
+    assert res["status"] == "test_rendered"
+    info = res["hashtag_lookup"]
+    assert set(info) >= {"facebook", "instagram", "youtube", "tiktok", "threads"}
+    for plat in ("facebook", "instagram", "youtube"):
+        assert info[plat]["source"] == "static"
+        assert info[plat]["reason"] == "no_provider"

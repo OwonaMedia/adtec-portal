@@ -158,3 +158,67 @@ def test_providers_off_by_default_and_gated_by_env():
     assert [name for name, _fn in build_providers(ig_on)] == ["ig"]
     assert "SECRETKEY123" not in repr(yt)  # API-Key ist ein Secret, nie im repr
     assert time.time() > 0  # (Import-Anker, kein Zeit-Test)
+
+
+def test_reason_ok_on_live_hit():
+    def provider(topic_terms, lang):
+        return ["#roofingrepair"]
+
+    _new, info = enrich_caption(IG_CAPTION, "instagram", ["roofing"],
+                                extract_core_tags(IG_CAPTION),
+                                [("youtube", provider)], None, NOW)
+    assert info["source"] == "youtube" and info["reason"] == "ok"
+
+
+def test_reason_no_provider_when_none_configured():
+    new, info = enrich_caption(IG_CAPTION, "instagram", ["roofing"],
+                               extract_core_tags(IG_CAPTION), [], None, NOW)
+    assert new == IG_CAPTION
+    assert info["source"] == "static" and info["reason"] == "no_provider"
+
+
+def test_reason_provider_error_records_type_only_never_message():
+    # Die Fehlermeldung eines Providers kann die Request-URL samt API-Key
+    # enthalten - ins Ergebnis darf nur der Ausnahme-TYP, nie der Text.
+    def boom(topic_terms, lang):
+        raise RuntimeError("GET https://example.test/?key=SECRETKEY123 failed")
+
+    new, info = enrich_caption(IG_CAPTION, "instagram", ["roofing"],
+                               extract_core_tags(IG_CAPTION),
+                               [("youtube", boom)], None, NOW)
+    assert new == IG_CAPTION
+    assert info["source"] == "static" and info["reason"] == "provider_error"
+    assert info["provider_errors"] == ["youtube:RuntimeError"]
+    assert "SECRETKEY123" not in repr(info)
+
+
+def test_reason_no_candidates_when_provider_returns_empty():
+    def empty(topic_terms, lang):
+        return []
+
+    _new, info = enrich_caption(IG_CAPTION, "instagram", ["roofing"],
+                                extract_core_tags(IG_CAPTION),
+                                [("youtube", empty)], None, NOW)
+    assert info["source"] == "static" and info["reason"] == "no_candidates"
+
+
+def test_reason_all_filtered_when_candidates_miss_the_topic():
+    def offtopic(topic_terms, lang):
+        return ["#gardening", "#cookingtips"]
+
+    _new, info = enrich_caption(IG_CAPTION, "instagram", ["roofing"],
+                                extract_core_tags(IG_CAPTION),
+                                [("youtube", offtopic)], None, NOW)
+    assert info["source"] == "static" and info["reason"] == "all_filtered"
+
+
+def test_reason_cache_hit(tmp_path):
+    def counting(topic_terms, lang):
+        return ["#roofingrepair"]
+
+    cache = HashtagCache(tmp_path / "hashtag_cache.json")
+    providers = [("youtube", counting)]
+    core = extract_core_tags(IG_CAPTION)
+    enrich_caption(IG_CAPTION, "instagram", ["roofing"], core, providers, cache, NOW)
+    _new, info = enrich_caption(IG_CAPTION, "instagram", ["roofing"], core, providers, cache, LATER_1H)
+    assert info["source"] == "cache" and info["reason"] == "cache_hit"

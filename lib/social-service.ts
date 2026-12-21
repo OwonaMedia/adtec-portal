@@ -7,6 +7,14 @@ import { loadSocialConfig, type SocialConfig } from "./social-config";
 import { publishPost } from "./social-adapters";
 import { isSocialLang, PLATFORMS, type SocialLang } from "./social-env";
 import { attachReels } from "./reels-service";
+import {
+  buildProviders as buildHashtagProviders,
+  deriveTopicTerms,
+  enrichCaption,
+  extractCoreTags,
+  HashtagFileCache,
+  type HashtagInfo,
+} from "./hashtag-lookup";
 import { refreshSiteTopics } from "./topic-refresh";
 import { TOPIC_ATTEMPT_LIMIT } from "./topic-source";
 import { logJobError, redactSecrets } from "./job-log";
@@ -93,6 +101,34 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       ? await generateCoverWithRepair(safeImagePrompt(draft.imagePrompt, cfg.imageContext), env)
       : { image: null, repaired: false, passes: 0 };
     const image = coverResult.image;
+    // Live-Hashtag-Lookup je Plattform/Sprache VOR der Transaktion (keine
+    // Netz-Aufrufe in der DB-Transaktion). Suchbegriffe aus dem echten
+    // Inhalt: Blog-Titel der Sprache + Themen-Titel/-Brief + Kategorie.
+    // Der Lookup wirft nie; ohne Treffer bleibt die Draft-Caption
+    // unveraendert (source="static" + reason im Vermerk). Die Herkunft
+    // wird je Post in social_posts.hashtag_meta gespeichert (Migration
+    // 0031) - auch im Test-Modus, weil die Posts dann nur "queued" sind
+    // und ihre Tags vor jedem Posting belegt vorliegen.
+    const hashtagProviders = buildHashtagProviders(env, fetch);
+    const hashtagCache = new HashtagFileCache(HashtagFileCache.defaultPath(env));
+    const hashtagNow = new Date();
+    const enrichedCaptions = {} as Record<string, Record<string, string>>;
+    const hashtagMeta = {} as Record<string, HashtagInfo>;
+    const hashtagSources: Record<string, number> = {};
+    const enabledPlatforms = PLATFORMS.filter((platform) => cfg.enabledPlatforms.includes(platform));
+    for (const platform of enabledPlatforms) {
+      enrichedCaptions[platform] = {};
+      for (const lang of cfg.languages) {
+        const rawCaption = draft.captions[platform][lang];
+        const terms = deriveTopicTerms(draft.blog[lang].title, [topic.title, topic.brief ?? "", draft.categorySlug]);
+        const enriched = await enrichCaption(rawCaption, platform, terms, extractCoreTags(rawCaption), {
+          providers: hashtagProviders, cache: hashtagCache, now: hashtagNow, lang,
+        });
+        enrichedCaptions[platform][lang] = enriched.caption;
+        hashtagMeta[`${platform}:${lang}`] = enriched.info;
+        hashtagSources[enriched.info.source] = (hashtagSources[enriched.info.source] ?? 0) + 1;
+      }
+    }
     await sql.begin(async (tx) => {
       let cover: string | null = null;
       if (image) {
@@ -148,20 +184,21 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       }
       const lastSocial = await tx`select author_name from social_posts order by created_at desc limit 1`;
       let lastName = (lastSocial[0]?.author_name as string | undefined) ?? null;
-      const platforms = PLATFORMS.filter((platform) => cfg.enabledPlatforms.includes(platform));
+      const platforms = enabledPlatforms;
       const slots = upcomingSlots(new Date(), cfg.postingSlots, cfg.timezone, platforms.length * cfg.languages.length);
       let slotIndex = 0;
       for (const platform of platforms) {
         for (const lang of cfg.languages) {
           const author = nextAuthor(cfg.authors, lastName);
           lastName = author.name;
-          const caption = applyAuthorNotice(draft.captions[platform][lang], cfg.aiNotice[lang], author.name);
+          const caption = applyAuthorNotice(enrichedCaptions[platform][lang], cfg.aiNotice[lang], author.name);
           const media = platform === "facebook" || platform === "instagram" || platform === "pinterest" ? cover : null;
           await tx`insert into social_posts (
-            platform, lang, caption, media_url, status, scheduled_at, author_name, author_url, author_role, blog_post_id, topic_id
+            platform, lang, caption, media_url, status, scheduled_at, author_name, author_url, author_role, blog_post_id, topic_id, hashtag_meta
           ) values (
             ${platform}, ${lang}, ${caption}, ${media}, 'queued', ${slots[slotIndex]},
-            ${author.name}, ${author.url}, ${author.role}, ${blogIds[lang] ?? null}, ${topic.id}
+            ${author.name}, ${author.url}, ${author.role}, ${blogIds[lang] ?? null}, ${topic.id},
+            ${asJson(tx, hashtagMeta[`${platform}:${lang}`])}
           )`;
           slotIndex += 1;
         }
@@ -169,7 +206,7 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       await attachReels(tx, env, publishedReels);
       await tx`update content_topics set status = 'generated', note = null where id = ${topic.id}`;
     });
-    return { ok: true, generated: 1, llm: "ready", images: image ? (coverResult.repaired ? "repaired" : "stored") : imagesConfigured(env) ? "failed" : "not_configured" };
+    return { ok: true, generated: 1, llm: "ready", images: image ? (coverResult.repaired ? "repaired" : "stored") : imagesConfigured(env) ? "failed" : "not_configured", hashtags: hashtagSources };
   } catch (error) {
     logJobError("blog job failed", error);
     try {
