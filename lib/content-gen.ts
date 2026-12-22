@@ -3,6 +3,7 @@ import { frenchElisionBugs } from "./french";
 import type { SocialConfig } from "./social-config";
 import { PLATFORMS, type Platform, type SocialLang } from "./social-env";
 import type { FetchLike } from "./social-adapters";
+import { consultBeforeCoverRepair, markCoverRepairOutcome, type ConsultRunner } from "./repair-consult";
 
 export type GeneratedPost = {
   title: string;
@@ -387,6 +388,19 @@ export type CoverResult = {
   image: { bytes: Uint8Array; contentType: "image/jpeg" | "image/png" | "image/webp" } | null;
   repaired: boolean;
   passes: number;
+  // C3-Konsultation (nur gesetzt, wenn der Lauf mit Repair-Kontext und
+  // Modus shadow/enforce lief): Beleg-Refs des Repair-Gedächtnisses und
+  // die Eskalations-Markierung, wenn enforce die Korrektur gestoppt hat.
+  consultMode?: string;
+  consultationRef?: string;
+  memoryRef?: string;
+  escalated?: boolean;
+};
+
+export type CoverRepairContext = {
+  tenantId: string;
+  jobId?: string;
+  runner?: ConsultRunner;
 };
 
 // Cover-Reparatur an der Bild-Station des Blog-Generators (Repair Stufe 1,
@@ -403,16 +417,47 @@ export async function generateCoverWithRepair(
   prompt: string,
   env: NodeJS.ProcessEnv,
   fetchImpl: FetchLike = fetch,
+  repair?: CoverRepairContext,
 ): Promise<CoverResult> {
   if (imageCredentialSets(env).length === 0) return { image: null, repaired: false, passes: 0 };
   const first = await generateImage(prompt, env, fetchImpl);
   if (first) return { image: first, repaired: false, passes: 1 };
   console.error("blog cover repair: station=image signature=cover_generation_failed correction=second_pass result=attempting");
+  // C3 (19./20.12.2026): Vor der Korrektur konsultieren + Beleg sichern.
+  // Ohne Repair-Kontext oder im off-Modus bleibt der Ablauf exakt Stufe 1.
+  // In enforce stoppt ein fehlender Beleg die Korrektur (Eskalation) –
+  // der Beitrag erscheint dann ehrlich ohne Cover statt mit einer
+  // unbelegten Korrektur; der Ausgang wird trotzdem im Gedächtnis des
+  // Mandanten festgehalten.
+  const consult = repair
+    ? await consultBeforeCoverRepair({ tenantId: repair.tenantId, jobId: repair.jobId, env, runner: repair.runner })
+    : null;
+  const consultFields = consult
+    ? { consultMode: consult.mode, consultationRef: consult.consultationRef, memoryRef: consult.memoryRef }
+    : {};
+  if (consult && repair) {
+    console.error(
+      `blog cover repair consult: station=image signature=cover_generation_failed mode=${consult.mode} evidence=${consult.evidenceOk ? "ok" : "missing"} consultation_ref=${consult.consultationRef || "-"} memory_ref=${consult.memoryRef || "-"} result=${consult.blockCorrection ? "escalated" : "proceeding"}`,
+    );
+    if (consult.blockCorrection) {
+      await markCoverRepairOutcome({
+        tenantId: repair.tenantId, jobId: repair.jobId, env, runner: repair.runner,
+        helped: false, note: "escalated: no consultation evidence (enforce)",
+      });
+      return { image: null, repaired: false, passes: 1, escalated: true, ...consultFields };
+    }
+  }
   const second = await generateImage(prompt, env, fetchImpl);
+  if (consult && repair) {
+    await markCoverRepairOutcome({
+      tenantId: repair.tenantId, jobId: repair.jobId, env, runner: repair.runner,
+      helped: Boolean(second), note: second ? "second_pass repaired the cover" : "second_pass failed",
+    });
+  }
   if (second) {
     console.error("blog cover repair: station=image signature=cover_generation_failed correction=second_pass result=repaired");
-    return { image: second, repaired: true, passes: 2 };
+    return { image: second, repaired: true, passes: 2, ...consultFields };
   }
   console.error("blog cover repair: station=image signature=cover_generation_failed correction=second_pass result=failed");
-  return { image: null, repaired: false, passes: 2 };
+  return { image: null, repaired: false, passes: 2, ...consultFields };
 }

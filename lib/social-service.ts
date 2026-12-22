@@ -96,9 +96,11 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
     if (categoryHint) draft.categorySlug = categoryHint;
     // Bild-Station mit Cover-Reparatur (Repair Stufe 1): ein fehlgeschlagener
     // Erst-Durchlauf bekommt genau einen Zweitversuch vor der Transaktion;
-    // der Erfolg wird unten als images:"repaired" sichtbar.
+    // der Erfolg wird unten als images:"repaired" sichtbar. C3-Andockung:
+    // Der Lauf übergibt Mandant + Topic als Repair-Kontext; konsultiert
+    // wird nur bei REPAIR_CONSULT_MODE=shadow/enforce (Default off).
     const coverResult = imagesConfigured(env)
-      ? await generateCoverWithRepair(safeImagePrompt(draft.imagePrompt, cfg.imageContext), env)
+      ? await generateCoverWithRepair(safeImagePrompt(draft.imagePrompt, cfg.imageContext), env, fetch, { tenantId, jobId: String(topic.id) })
       : { image: null, repaired: false, passes: 0 };
     const image = coverResult.image;
     // Live-Hashtag-Lookup je Plattform/Sprache VOR der Transaktion (keine
@@ -206,7 +208,23 @@ export async function runBlogJob(env: NodeJS.ProcessEnv = process.env): Promise<
       await attachReels(tx, env, publishedReels);
       await tx`update content_topics set status = 'generated', note = null where id = ${topic.id}`;
     });
-    return { ok: true, generated: 1, llm: "ready", images: image ? (coverResult.repaired ? "repaired" : "stored") : imagesConfigured(env) ? "failed" : "not_configured", hashtags: hashtagSources };
+    return {
+      ok: true, generated: 1, llm: "ready",
+      images: image ? (coverResult.repaired ? "repaired" : "stored") : imagesConfigured(env) ? "failed" : "not_configured",
+      hashtags: hashtagSources,
+      // C3-Beleg des Laufs (nur bei shadow/enforce gesetzt): Refs ins
+      // Repair-Gedächtnis dieses Mandanten + Eskalations-Markierung.
+      ...(coverResult.consultMode
+        ? {
+            coverRepair: {
+              mode: coverResult.consultMode,
+              consultationRef: coverResult.consultationRef ?? "",
+              memoryRef: coverResult.memoryRef ?? "",
+              escalated: Boolean(coverResult.escalated),
+            },
+          }
+        : {}),
+    };
   } catch (error) {
     logJobError("blog job failed", error);
     try {
