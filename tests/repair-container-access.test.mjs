@@ -20,6 +20,10 @@ test("nixpacks.toml liefert python3 in der Setup-Phase", () => {
   assert.match(toml, /\[phases\.setup\]/);
   const setup = toml.split("[phases.setup]")[1] ?? "";
   assert.match(setup, /nixPkgs\s*=\s*\[[^\]]*"python3"[^\]]*\]/);
+  // Die nixPkgs-Liste ersetzt die Provider-Liste der Setup-Phase:
+  // Ohne Node-Eintrag scheitert der Build ("npm: command not found",
+  // Demo-Build 22.12.2026). Node 22 muss deshalb ausdruecklich mit drinstehen.
+  assert.match(setup, /nixPkgs\s*=\s*\[[^\]]*"nodejs_22"[^\]]*\]/);
 });
 
 test("Bruecke liegt im Repo unter ops/", () => {

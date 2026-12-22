@@ -2,8 +2,10 @@
 # spricht das geteilte Repair-Modul (repair_consult.py) ueber die
 # Python-Bruecke ops/repair_consult_bridge.py an (lib/repair-consult.ts).
 # Dafuer braucht das App-Image eine Python-3-Laufzeit zusaetzlich zum
-# Node-Standard des Nixpacks-Providers (die Pakete hier werden zu den
-# Provider-Paketen HINZUGEFUEGT, Node bleibt unveraendert).
+# Node-Standard des Nixpacks-Providers. ACHTUNG: Die nixPkgs-Liste hier
+# ERSETZT die Provider-Liste der Setup-Phase (Demo-Build 22.12.2026 ohne
+# Node-Eintrag: "npm: command not found") – deshalb steht nodejs_22
+# ausdruecklich mit in der Liste (App laeuft auf Node 22, NIXPACKS_NODE_VERSION=22).
 #
 # Das Modul selbst wird bewusst NICHT ins Image gebaut und liegt nicht im
 # Repo: Es wird je App per Coolify Persistent Storage vom Host eingehangen
@@ -13,4 +15,4 @@
 #                            System-ID tenant-<id>, strikt getrennt)
 # Details + Rollback: ops/REPAIR_CONSULT_CONTAINER.md
 [phases.setup]
-nixPkgs = ["python3"]
+nixPkgs = ["nodejs_22", "python3"]

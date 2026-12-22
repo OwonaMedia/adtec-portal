@@ -7,8 +7,10 @@ geteilte Modul `repair_consult.py` über `ops/repair_consult_bridge.py`
 App-Container funktioniert, braucht es drei Dinge:
 
 1. **Python-3-Laufzeit im Image** – liefert `nixpacks.toml`
-   (`[phases.setup] nixPkgs = ["python3"]`, wird zu den Provider-Paketen
-   hinzugefügt; Node unverändert). Bewacht durch
+   (`[phases.setup] nixPkgs = ["nodejs_22", "python3"]`). Die Liste ersetzt
+   die Provider-Liste der Setup-Phase, deshalb steht Node 22 ausdrücklich
+   mit drin (erster Demo-Build ohne Node-Eintrag scheiterte mit
+   „npm: command not found"). Bewacht durch
    `tests/repair-container-access.test.mjs`.
 2. **Modul-Mount (Coolify Persistent Storage, je App)** – das Modul wird
    NICHT ins Repo oder Image kopiert (eine Quelle der Wahrheit):
