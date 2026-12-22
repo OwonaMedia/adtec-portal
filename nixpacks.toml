@@ -1,0 +1,16 @@
+# C3-Container-Zugang (Repair-Liste Nr. 29, Teil B): Die Blog-Cover-Repair
+# spricht das geteilte Repair-Modul (repair_consult.py) ueber die
+# Python-Bruecke ops/repair_consult_bridge.py an (lib/repair-consult.ts).
+# Dafuer braucht das App-Image eine Python-3-Laufzeit zusaetzlich zum
+# Node-Standard des Nixpacks-Providers (die Pakete hier werden zu den
+# Provider-Paketen HINZUGEFUEGT, Node bleibt unveraendert).
+#
+# Das Modul selbst wird bewusst NICHT ins Image gebaut und liegt nicht im
+# Repo: Es wird je App per Coolify Persistent Storage vom Host eingehangen
+# (Muster der E-Book-Container):
+#   /opt/repair_consult.py  (Host-Datei, bind-mount, nur lesend genutzt)
+#   /opt/repair-memory      (Host-Verzeichnis, bind-mount, Gedächtnis je
+#                            System-ID tenant-<id>, strikt getrennt)
+# Details + Rollback: ops/REPAIR_CONSULT_CONTAINER.md
+[phases.setup]
+nixPkgs = ["python3"]
