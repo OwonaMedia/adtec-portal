@@ -439,3 +439,37 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
     report["video"] = kinds.count("video")
     report["pixabay"] = providers.count("pixabay_video")
     return scenes, report
+
+
+def top_up_scenes(scenes: List[Path], report: dict, target: int) -> Tuple[List[Path], dict]:
+    """Szenenliste per Wiederverwendung (Rotation wie in pick_scenes) auf `target`
+    verlaengern - gebraucht, wenn die echte Stimm-Dauer den Job nach dem Szenen-
+    Sammeln verlaengert und der Cutter-Deckel dadurch mehr Szenen verlangt.
+    kinds/scene_source/scene_provider werden synchron mitgezogen."""
+    scenes = list(scenes or [])
+    if not scenes or len(scenes) >= target:
+        return scenes, report
+    kinds = list(report.get("kinds") or [])
+    sources = list(report.get("scene_source") or [])
+    providers = list(report.get("scene_provider") or [])
+    base = len(scenes)
+    i = 0
+    while len(scenes) < target:
+        j = i % base
+        scenes.append(scenes[j])
+        if kinds:
+            kinds.append(kinds[j % len(kinds)])
+        if sources:
+            sources.append(sources[j % len(sources)])
+        if providers:
+            providers.append(providers[j % len(providers)])
+        i += 1
+    if kinds:
+        report["kinds"] = kinds
+        report["video"] = kinds.count("video")
+    if sources:
+        report["scene_source"] = sources
+    if providers:
+        report["scene_provider"] = providers
+        report["pixabay"] = providers.count("pixabay_video")
+    return scenes, report

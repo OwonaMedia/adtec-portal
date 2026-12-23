@@ -43,7 +43,7 @@ class Config:
     public_base_url: str = ""
     tz: str = "Europe/Berlin"
     reel_seconds: int = 40
-    scenes: int = 5
+    scenes: int = 5   # Untergrenze; die echte Szenenzahl setzt der Cutter-Deckel (render.MAX_SCENE_SECONDS)
     ai_images: bool = False
     ai_max: int = 1
     cf_account_id: str = ""
