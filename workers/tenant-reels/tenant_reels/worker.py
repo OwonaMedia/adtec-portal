@@ -74,7 +74,12 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
     try:
         total = int(job.get("seconds") or cfg.reel_seconds)
         total = max(30, min(45, total))
-        scenes, mrep = media.pick_scenes(job, cfg, wd / "scenes")
+        # Cutter (Firmin 22.12.2026): Szenenzahl aus dem 5-s-Deckel statt fix cfg.scenes;
+        # cfg.scenes bleibt die Untergrenze. Der Stock-Pool waechst entsprechend mit,
+        # weil pick_scenes genau cfg.scenes Szenen sammelt.
+        want = render.scene_count_for_duration(float(total), minimum=cfg.scenes)
+        cfg_scenes = dataclasses.replace(cfg, scenes=want) if want != cfg.scenes else cfg
+        scenes, mrep = media.pick_scenes(job, cfg_scenes, wd / "scenes")
         script = str(job.get("script") or job.get("hook") or job.get("title") or "")
         if cfg.voice_fit:
             voice_fit = speech_fit.fit_script(
@@ -104,6 +109,11 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             if vd > 43.5:
                 raise RuntimeError(f"VOICE_TOO_LONG {vd:.1f}s (script must fit 45 s)")
             total = max(total, min(45, int(vd + 2.5) + 1))
+            # Die echte Stimme kann den Job nach dem Szenen-Sammeln verlaengern -
+            # dann verlangt der Deckel mehr Szenen, als gesammelt wurden.
+            want = render.scene_count_for_duration(float(total), minimum=cfg.scenes)
+            if len(scenes) < want:
+                scenes, mrep = media.top_up_scenes(scenes, mrep, want)
         mres = music.make_music(cfg, wd / "music.wav", total + 2, job=job, salt=jid)
         mus, msrc = mres.path, mres.source
         if wav:
@@ -129,6 +139,11 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
         out = wd / f"{jid}.mp4"
         rr = render.render(scenes, audio, out, total=float(total), hook=str(job.get("hook") or job.get("title") or ""),
                            label=label, endcard=endcard, workdir=wd / "render")
+        cut = render.cut_metrics(rr.get("scene_durations_s"))
+        print(f"worker: CUTTER tenant={cfg.tenant_id} job={jid} Szenen={cut['scenes']} "
+              f"Schnitte/Min={cut['cuts_per_min']} laengste Szene={cut['longest_scene_s']}s "
+              f"Deckel={cut['scene_cap_s']}s eingehalten={cut['cap_ok']} - Messwert, kein Gate",
+              flush=True)
         motion = motion_report(rr.get("scene_durations_s"), mrep.get("kinds"))
         if not motion["ok"]:
             print(f"worker: MOTION_WARN tenant={cfg.tenant_id} job={jid} Bewegtbild-Anteil nach Dauer "
@@ -177,7 +192,7 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
             "branding": brand_info,
             "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
-            "scenes": mrep, "motion": motion, "platform_ids": {}, "error": None,
+            "scenes": mrep, "motion": motion, "cut": cut, "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})
         if voice_fit is not None:
             result["voice_fit"] = {"share": round(voice_fit["share"], 3), "speech_seconds": round(voice_fit["duration"], 2),

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 import textwrap
@@ -16,6 +17,7 @@ HOOK_SECONDS = 4.2   # as in the NDASI/OM reels: hook lower third (bottom edge a
 LABEL_PLATE = (60, 210, 960, 270)   # x, y, w, h der Platte hinter dem KI-Hinweis (Label bei y=250)
 LABEL_PLATE_OPACITY = 0.6
 COVER_T = 1.5        # cover = first scene with hook + AI notice, like the NDASI/OM reel frames
+MAX_SCENE_SECONDS = 5.0   # Cutter-Deckel (Firmin 22.12.2026): keine Szene laenger als 5 s sichtbar
 VID = {".mp4", ".mov", ".webm"}
 
 
@@ -53,6 +55,33 @@ def _wrap(text: str, width: int, lines: int) -> str:
 def scene_durations(n: int, total: float) -> List[float]:
     d = (total + (n - 1) * XFADE) / n
     return [d] * n
+
+
+def scene_count_for_duration(total: float, minimum: int = 0) -> int:
+    """Cutter: Szenenzahl aus dem Deckel statt fix 5 - n = ceil(Gesamtdauer / MAX_SCENE_SECONDS),
+    mindestens `minimum` (cfg.scenes bleibt die Untergrenze). 40 s -> 8 Szenen, 20 s -> 4."""
+    if total <= 0:
+        return max(1, int(minimum))
+    return max(int(minimum), math.ceil(float(total) / MAX_SCENE_SECONDS))
+
+
+def cut_metrics(durations: Sequence[float]) -> Dict[str, float]:
+    """Messwerte des Schnitts fuer den Job-Report (kein Gate): Szenen, Schnitte/Min.
+    und laengste SICHTBARE Szene. Eine Szene ist (duration - XFADE) voll sichtbar -
+    die Ueberblendung gehoert je zur Haelfte zu beiden Nachbarn; der Deckel gilt
+    fuer diese sichtbare Zeit, nicht fuer die rohe Clip-Laenge im Filtergraph."""
+    durs = [float(d or 0) for d in (durations or [])]
+    n = len(durs)
+    if not n:
+        return {"scenes": 0, "cuts_per_min": 0.0, "longest_scene_s": 0.0,
+                "scene_cap_s": MAX_SCENE_SECONDS, "cap_ok": False}
+    timeline = sum(durs) - (n - 1) * XFADE
+    longest = max(durs) - (XFADE if n > 1 else 0.0)
+    return {"scenes": n,
+            "cuts_per_min": round(n * 60.0 / timeline, 2) if timeline > 0 else 0.0,
+            "longest_scene_s": round(longest, 3),
+            "scene_cap_s": MAX_SCENE_SECONDS,
+            "cap_ok": bool(longest <= MAX_SCENE_SECONDS + 1e-9)}
 
 
 def cover_time(n: int, total: float) -> float:
