@@ -338,25 +338,30 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
     "thematic"/"atmospheric"/"local"/"ai" (Firmin 19.12.2026: atmosphaerisch
     gefuellte Szenen muessen erkennbar sein), report["scene_provider"] je Szene
     der Video-Anbieter ("pexels_video"/"pixabay_video"/"") und report["pixabay"]
-    die Zahl der ueber Pixabay gefuellten Szenen."""
+    die Zahl der ueber Pixabay gefuellten Szenen. report["scene_clip"] haelt je
+    Szene die Clip-Identitaet ("<provider>:<id>" bei Stock-Videos, "local:<pfad>"
+    bei eigenen Assets, "ai:flux" beim KI-Bild, "" wenn unbekannt) - die Regie
+    (director.py) prueft damit Wiederholungen IM Reel."""
     workdir.mkdir(parents=True, exist_ok=True)
     seed = hashlib.sha256(str(job.get("id", "")).encode()).hexdigest()
     rng = random.Random(seed)
     n = cfg.scenes
     report = {"ai": 0, "stock": 0, "local": 0, "video": 0, "atmospheric": 0, "pixabay": 0,
-              "kinds": [], "scene_source": [], "scene_provider": []}
+              "kinds": [], "scene_source": [], "scene_provider": [], "scene_clip": []}
     scenes: List[Path] = []
     kinds: List[str] = []
     sources: List[str] = []
     providers: List[str] = []
+    clips: List[str] = []
     used_path = Path(cfg.work_dir) / STOCK_USED_FILE
     legacy_video = video_fn is not pexels_video  # Test-Fakes: bool-Vertrag wie bisher, ohne Tracking
 
-    def _add(path: Path, kind: str, source: str = "thematic", provider: str = "") -> None:
+    def _add(path: Path, kind: str, source: str = "thematic", provider: str = "", clip: str = "") -> None:
         scenes.append(path)
         kinds.append(kind)
         sources.append(source)
         providers.append(provider)
+        clips.append(clip)
         if kind == "video":
             report["video"] += 1
 
@@ -364,7 +369,7 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
     if cap and (job.get("image_prompt") or job.get("title")):
         d = workdir / "scene_ai.jpg"
         if flux_fn(str(job.get("image_prompt") or f"Photo, {job.get('title')}, construction, no text, no people"), cfg, d):
-            _add(d, "photo", "ai")
+            _add(d, "photo", "ai", "", "ai:flux")
             report["ai"] += 1
     kw = [str(k) for k in (job.get("keywords") or []) if k]
     queries = (kw[:3] + list(DEFAULT_QUERIES)) if kw else list(DEFAULT_QUERIES)
@@ -380,7 +385,7 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
                 return False
             meta = fetch_scene_video(q, cfg, dv, rng, used_path=used_path)
             if meta:
-                _add(dv, "video", source, meta["provider"])
+                _add(dv, "video", source, meta["provider"], f"{meta['provider']}:{meta['id']}")
                 if meta["provider"] == "pixabay_video":
                     report["pixabay"] += 1
                 return True
@@ -423,19 +428,20 @@ def pick_scenes(job: dict, cfg: Config, workdir: Path, *,
     for f in local:
         if len(scenes) >= n:
             break
-        _add(f, "video" if f.suffix.lower() in EXT_VID else "photo", "local")
+        _add(f, "video" if f.suffix.lower() in EXT_VID else "photo", "local", "", f"local:{f}")
         report["local"] += 1
     if len({str(s) for s in scenes}) < 3:
         raise RuntimeError("fewer than 3 distinct scene sources (set PEXELS_API_KEY or fill TR_ASSET_DIRS)")
     i = 0
     while len(scenes) < n:  # reuse, never more than 2x each
         _add(scenes[i % len(scenes)], kinds[i % len(kinds)], sources[i % len(sources)],
-             providers[i % len(providers)])
+             providers[i % len(providers)], clips[i % len(clips)])
         i += 1
-    scenes, kinds, sources, providers = scenes[:n], kinds[:n], sources[:n], providers[:n]
+    scenes, kinds, sources, providers, clips = scenes[:n], kinds[:n], sources[:n], providers[:n], clips[:n]
     report["kinds"] = kinds
     report["scene_source"] = sources
     report["scene_provider"] = providers
+    report["scene_clip"] = clips
     report["video"] = kinds.count("video")
     report["pixabay"] = providers.count("pixabay_video")
     return scenes, report
@@ -452,6 +458,7 @@ def top_up_scenes(scenes: List[Path], report: dict, target: int) -> Tuple[List[P
     kinds = list(report.get("kinds") or [])
     sources = list(report.get("scene_source") or [])
     providers = list(report.get("scene_provider") or [])
+    clips = list(report.get("scene_clip") or [])
     base = len(scenes)
     i = 0
     while len(scenes) < target:
@@ -463,6 +470,8 @@ def top_up_scenes(scenes: List[Path], report: dict, target: int) -> Tuple[List[P
             sources.append(sources[j % len(sources)])
         if providers:
             providers.append(providers[j % len(providers)])
+        if clips:
+            clips.append(clips[j % len(clips)])
         i += 1
     if kinds:
         report["kinds"] = kinds
@@ -472,4 +481,6 @@ def top_up_scenes(scenes: List[Path], report: dict, target: int) -> Tuple[List[P
     if providers:
         report["scene_provider"] = providers
         report["pixabay"] = providers.count("pixabay_video")
+    if clips:
+        report["scene_clip"] = clips
     return scenes, report

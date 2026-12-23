@@ -263,7 +263,8 @@ def mix_voice_over_bed(music: Path, voice: Path, dest: Path, *, duration: float,
 
 
 def make_music(cfg: Config, dest: Path, duration: int, *,
-               job: Optional[Dict[str, Any]] = None, salt: str = "") -> MusicResult:
+               job: Optional[Dict[str, Any]] = None, salt: str = "",
+               brief: Optional[Dict[str, Any]] = None) -> MusicResult:
     job = job or {}
     forced = ""
     if cfg.music_lock_genre and cfg.music_genre:
@@ -272,6 +273,16 @@ def make_music(cfg: Config, dest: Path, duration: int, *,
     if hint in ("afrobeats", "amapiano", "hiphop"):
         forced = hint
     mood_hint = str(job.get("music_mood") or "").strip().lower()
+    # Musik-Brief der Regie (director.build_music_brief): Genre-Vorgabe nur,
+    # wenn weder Mandanten-Lock noch Job-Hinweis eines setzen; die Stimmung
+    # des Briefs gilt, solange der Job keine eigene vorgibt.
+    if brief:
+        b_genre = str(brief.get("genre") or "").strip().lower()
+        if b_genre in ("afrobeats", "amapiano", "hiphop") and not forced:
+            forced = b_genre
+        b_mood = str(brief.get("mood") or "").strip().lower()
+        if b_mood and not mood_hint:
+            mood_hint = b_mood
     hist = Path(cfg.music_history_path) if cfg.music_history_path else (cfg.work_dir / ".music_history.json")
     plan = choose_music_plan(
         hist, duration_s=int(duration), recent_n=cfg.music_recent_n,
