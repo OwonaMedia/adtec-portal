@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import random
 import shutil
 import subprocess
 import traceback
@@ -15,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import branding, media, music, publish as pub, render, speech_fit, voices
+from . import branding, director, media, music, publish as pub, render, speech_fit, voices
 from .config import Config
 from .hashtag_lookup import derive_topic_terms
 from .portal_client import PortalClient, PortalError
@@ -36,6 +37,36 @@ def motion_report(scene_durations_s, kinds) -> Dict[str, Any]:
     share = round(video_s / total, 4) if total > 0 else 0.0
     return {"target": MOTION_TARGET, "video_scenes": ks.count("video"), "scenes": len(ks),
             "duration_share": share, "ok": bool(total > 0 and share >= MOTION_TARGET)}
+
+
+def _director_refetch(job: Dict[str, Any], cfg: Config, wd: Path):
+    """Ersatz-/Zusatz-Clip fuer die Korrekturen der Regie-Station: erst die
+    thematischen Queries des Jobs, dann die Default-Themen, dann die
+    Atmosphaeren-Stufe. Used-Buchfuehrung (.stock_used.json) wie in
+    pick_scenes, damit Korrektur-Clips nicht sofort wieder rotieren."""
+    rng = random.Random(hashlib.sha256(f"director:{job.get('id')}".encode()).hexdigest())
+    queries = [str(k) for k in (job.get("keywords") or []) if k] \
+        + list(media.DEFAULT_QUERIES) + list(media.ATMOSPHERIC_QUERIES)
+    used_path = Path(cfg.work_dir) / media.STOCK_USED_FILE
+    state = {"i": 0}
+
+    def refetch(exclude, dest) -> Optional[Dict[str, Any]]:
+        dest = wd / "scenes" / Path(dest).name
+        while state["i"] < len(queries):
+            q = queries[state["i"]]
+            state["i"] += 1
+            meta = media.fetch_scene_video(q, cfg, dest, rng, used_path=used_path)
+            if not meta:
+                continue
+            clip = f"{meta['provider']}:{meta['id']}"
+            if clip in exclude:
+                continue
+            return {"path": dest, "kind": "video",
+                    "source": "atmospheric" if q in media.ATMOSPHERIC_QUERIES else "thematic",
+                    "provider": meta["provider"], "clip": clip}
+        return None
+
+    return refetch
 
 
 def dry_run_hashtags(cfg: Config, caption: str, captions, title: str, keywords, lang: str) -> Dict[str, Any]:
@@ -114,8 +145,29 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             want = render.scene_count_for_duration(float(total), minimum=cfg.scenes)
             if len(scenes) < want:
                 scenes, mrep = media.top_up_scenes(scenes, mrep, want)
-        mres = music.make_music(cfg, wd / "music.wav", total + 2, job=job, salt=jid)
+        # Regie-Station (Firmin 23.12.2026): Shotlist + Plan-Pruefung VOR dem
+        # Render. Korrigiert Wiederholungen/Deckel an der Station, stoppt bei
+        # Hart-Regel-Widerspruch ehrlich (DirectionBlocked -> Job-Fehler) und
+        # gibt den Musik-Brief an den Komponisten weiter.
+        try:
+            scenes, mrep, dlog = director.direct(
+                job, cfg, scenes, mrep, total_s=float(total),
+                refetch_fn=_director_refetch(job, cfg, wd))
+        except director.DirectionBlocked as e:
+            if getattr(e, "log", None):
+                (wd / "direction_log.json").write_text(
+                    json.dumps(e.log, ensure_ascii=False, indent=2), encoding="utf-8")
+            raise
+        (wd / "direction_log.json").write_text(json.dumps(dlog, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"worker: REGIE tenant={cfg.tenant_id} job={jid} Szenen={len(dlog['shotlist'])} "
+              f"Korrekturen={len(dlog['corrections'])} Befunde={len(dlog['findings'])} "
+              f"Musik-Brief: Genre={dlog['music_brief']['genre'] or 'Rotation'} "
+              f"Stimmung={dlog['music_brief']['mood']} Tempo={dlog['music_brief']['tempo']}", flush=True)
+        mres = music.make_music(cfg, wd / "music.wav", total + 2, job=job, salt=jid,
+                                brief=dlog["music_brief"])
         mus, msrc = mres.path, mres.source
+        dlog["music_result"] = mres.as_dict()
+        (wd / "direction_log.json").write_text(json.dumps(dlog, ensure_ascii=False, indent=2), encoding="utf-8")
         if wav:
             mixed = wd / "mix.wav"
             ducked = music.mix_voice_over_bed(
@@ -192,7 +244,7 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
             "branding": brand_info,
             "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
-            "scenes": mrep, "motion": motion, "cut": cut, "platform_ids": {}, "error": None,
+            "scenes": mrep, "motion": motion, "cut": cut, "direction": dlog, "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})
         if voice_fit is not None:
             result["voice_fit"] = {"share": round(voice_fit["share"], 3), "speech_seconds": round(voice_fit["duration"], 2),

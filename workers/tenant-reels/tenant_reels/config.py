@@ -80,6 +80,7 @@ class Config:
     piper_speaker_en: int = 0
     branding_enabled: bool = False   # intro/outro branding (bug + sting + outro), default OFF per tenant
     branding_dir: str = ""           # default: <first asset dir>/branding (server-side assets, not in the repo)
+    repair_consult_mode: str = "off"  # C3-Bridge (Repair): off | shadow | enforce - Regie-Befunde gehen an Repair
     branding_bug_seconds: float = 3.0
     branding_duck_db: float = 10.0   # reel track ducks this far below the sting at the start
     social_dir: str = "/opt/social-campaign"
@@ -163,6 +164,7 @@ class Config:
             piper_bin=g("TR_PIPER_BIN", "piper"),
             piper_speaker_fr=int(g("TR_PIPER_SPEAKER_FR", "0") or 0),
             piper_speaker_en=int(g("TR_PIPER_SPEAKER_EN", "0") or 0),
+            repair_consult_mode=(g("TR_REPAIR_CONSULT_MODE") or g("REPAIR_CONSULT_MODE", "off")).strip().lower(),
             branding_enabled=truthy(e.get("TR_BRANDING_ENABLED"), False),
             branding_dir=g("TR_BRANDING_DIR"),
             branding_bug_seconds=float(g("TR_BRANDING_BUG_SECONDS", "3") or 3),
