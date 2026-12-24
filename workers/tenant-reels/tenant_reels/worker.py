@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import branding, director, media, music, publish as pub, render, speech_fit, voices
+from . import branding, creative, director, media, music, publish as pub, render, speech_fit, voices
 from .config import Config
 from .hashtag_lookup import derive_topic_terms
 from .portal_client import PortalClient, PortalError
@@ -189,8 +189,23 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
         label = label_text(kind, lang)
         endcard = f"{cfg.brand_name}\n{cfg.site_url}".strip()
         out = wd / f"{jid}.mp4"
+        # Kreativ-Stufe (Firmin 24.12.2026): deterministischer Plan aus dem
+        # Regie-/Schnitt-Plan (Saetze des Skripts + Job-Keywords als
+        # Themenwechsel) - Uebergangs-Bibliothek, Grading, Bauchbinden.
+        # Aendert keine Szenen-Auswahl und keine Gates; der Plan landet als
+        # "creative" im Job-Report.
+        kw_raw = job.get("keywords") or []
+        kw_list = [kw_raw] if isinstance(kw_raw, str) else [str(k) for k in kw_raw if str(k).strip()]
+        cplan = creative.build_creative_plan(
+            len(scenes), float(total), script, kw_list,
+            title=str(job.get("title") or job.get("hook") or ""), subtitle=cfg.brand_name)
         rr = render.render(scenes, audio, out, total=float(total), hook=str(job.get("hook") or job.get("title") or ""),
-                           label=label, endcard=endcard, workdir=wd / "render")
+                           label=label, endcard=endcard, workdir=wd / "render", creative=cplan)
+        if rr.get("creative"):
+            _types = [t["type"] for t in rr["creative"].get("transitions") or []]
+            _lts = [lt for lt in rr["creative"].get("lower_thirds") or [] if lt.get("applied")]
+            print(f"worker: CREATIVE tenant={cfg.tenant_id} job={jid} Uebergaenge={_types} "
+                  f"Bauchbinden={len(_lts)} Look={rr['creative']['grade']['name']}", flush=True)
         cut = render.cut_metrics(rr.get("scene_durations_s"))
         print(f"worker: CUTTER tenant={cfg.tenant_id} job={jid} Szenen={cut['scenes']} "
               f"Schnitte/Min={cut['cuts_per_min']} laengste Szene={cut['longest_scene_s']}s "
@@ -244,7 +259,8 @@ def process_job(job: Dict[str, Any], cfg: Config, *, samples_dir: Optional[Path]
             "voice_used": bool(wav), "voice_status": vstatus, "label_kind": kind, "label_text": label,
             "branding": brand_info,
             "label_proof": proof, "music_source": msrc, "music_meta": mres.as_dict(),
-            "scenes": mrep, "motion": motion, "cut": cut, "direction": dlog, "platform_ids": {}, "error": None,
+            "scenes": mrep, "motion": motion, "cut": cut, "direction": dlog,
+            "creative": rr.get("creative"), "platform_ids": {}, "error": None,
             "voice_credit": credit, "captions": caps})
         if voice_fit is not None:
             result["voice_fit"] = {"share": round(voice_fit["share"], 3), "speech_seconds": round(voice_fit["duration"], 2),

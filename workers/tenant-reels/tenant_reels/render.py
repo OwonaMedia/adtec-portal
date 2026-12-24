@@ -10,6 +10,8 @@ import unicodedata
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 
+from .creative import ACCENT, GRADE_VF, LT_SLIDE_S, xfade_name
+
 W, H, FPS, XFADE = 1080, 1920, 30, 0.4
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 LABEL_SECONDS = 3.0
@@ -120,8 +122,97 @@ def build_filter(n: int, total: float, textfiles: Dict[str, Path], has_voice: bo
     return ";".join(parts)
 
 
+def _hook_filter_creative(textfile: Path, total: float) -> str:
+    """Eroeffnungs-Bauchbinde: die vorhandene Hook-Einblendung (gleicher Text,
+    gleiches Fenster 0-HOOK_SECONDS, gleiche Hoehe h*0.62) plus halbtransparente
+    Platte, Slide-in von links (LT_SLIDE_S) und weichem Ausblenden am Fensterende.
+    Der Hook wird nicht entfernt, sondern zur Bauchbinde ausgebaut (PR-Begruendung)."""
+    rest_x = "max(65\\,(w-text_w)/2)"
+    slide = (f"if(lt(t,{LT_SLIDE_S}),-text_w-30+(t/{LT_SLIDE_S})*(text_w+30+{rest_x}),{rest_x})")
+    fade_out_start = HOOK_SECONDS - 0.3
+    alpha = f"if(lt(t,{fade_out_start:.2f}),1,max(0\\,1-(t-{fade_out_start:.2f})/0.30))"
+    return (f"drawtext=fontfile={FONT}:textfile={textfile}:fontsize=52:fontcolor=white:borderw=3:bordercolor=black@0.75:"
+            f"box=1:boxcolor=black@0.62:boxborderw=14:line_spacing=8:"
+            f"x='{slide}':y=h*0.62-text_h:alpha='{alpha}':enable='lt(t,{HOOK_SECONDS})'")
+
+
+def _section_lt_filters(lt: Dict, textfiles: Dict[str, Path]) -> List[str]:
+    """Themen-Bauchbinde an einem Themenwechsel: Titel (Keyword) weiss fett auf
+    black@0.62-Platte, Kontext-Zeile (Marke) in der Haus-Akzentfarbe darunter,
+    Slide-in von links + Ein-/Ausblenden. Gleiche Hoehe wie der Hook
+    (Block-Unterkante h*0.62) - die Untertitel-Zone an der Bildunterkante
+    bleibt frei, die Endkarte wird per Plan-Guard (creative.py) ausgespart."""
+    start = float(lt["start_s"])
+    dur = float(lt["dur_s"])
+    end = start + dur
+    slide = (f"if(lt(t-{start:.2f},{LT_SLIDE_S}),-text_w-24+((t-{start:.2f})/{LT_SLIDE_S})*(text_w+24+65),65)")
+    alpha = (f"if(lt(t,{start + 0.25:.2f}),(t-{start:.2f})/0.25,"
+             f"if(gt(t,{end - 0.25:.2f}),1-(t-{end - 0.25:.2f})/0.25,1))")
+    enable = f"between(t,{start:.2f},{end:.2f})"
+    out = [f"drawtext=fontfile={FONT}:textfile={textfiles['title']}:fontsize=46:fontcolor=white:borderw=2:bordercolor=black@0.75:"
+           f"box=1:boxcolor=black@0.62:boxborderw=12:line_spacing=8:"
+           f"x='{slide}':y=h*0.62-text_h:alpha='{alpha}':enable='{enable}'"]
+    if "subtitle" in textfiles:
+        out.append(f"drawtext=fontfile={FONT}:textfile={textfiles['subtitle']}:fontsize=32:fontcolor={ACCENT}:borderw=2:bordercolor=black@0.75:"
+                   f"box=1:boxcolor=black@0.62:boxborderw=12:line_spacing=8:"
+                   f"x='{slide}':y=h*0.62+10:alpha='{alpha}':enable='{enable}'")
+    return out
+
+
+def build_filter_creative(n: int, total: float, textfiles: Dict[str, Path],
+                          lt_textfiles: Dict[int, Dict[str, Path]], plan: Dict) -> str:
+    """Kreativ-Graph (creative.py): je Szene Pan + benanntes Grading, Join ueber
+    die geplanten Uebergaenge (xfade-Bibliothek; harte Schnitte per concat im
+    selben Graph), Eroeffnungs-Bauchbinde (Hook), Themen-Bauchbinden, danach
+    unveraendert Platte/KI-Label/Endkarte/Global-Fades. Die Szenen-Dauer d
+    kompensiert die Blenden-Summe, die Gesamtlaenge bleibt exakt `total`;
+    Szenen-Tails werden per tpad (Standbild) um die ausgehende Blende
+    verlaengert, damit jeder xfade-Offset exakt auf dem Szenenstart liegt."""
+    d = float(plan["scene_duration_s"])
+    transitions = list(plan.get("transitions") or [])
+    parts = []
+    for i in range(n):
+        xe = f"(iw-{W})*t/{d:.3f}" if i % 2 == 0 else f"(iw-{W})*(1-t/{d:.3f})"
+        t_out = float(transitions[i]["duration_s"]) if i < len(transitions) else 0.0
+        chain = (f"[{i}:v]scale={int(W*1.12)}:{int(H*1.12)}:force_original_aspect_ratio=increase,"
+                 f"crop={W}:{H}:x='{xe}':y='(ih-{H})/2',fps={FPS},setsar=1,format=yuv420p,{GRADE_VF},"
+                 f"trim=duration={d:.3f},setpts=PTS-STARTPTS,fps={FPS}")
+        if t_out > 0:
+            chain += f",tpad=stop_mode=clone:stop_duration={t_out:.3f}"
+        parts.append(chain + f"[s{i}]")
+    cur = "s0"
+    for i in range(1, n):
+        t = transitions[i - 1] if i - 1 < len(transitions) else {"type": "hard", "duration_s": 0.0}
+        name = xfade_name(str(t["type"]))
+        if name is not None and float(t["duration_s"]) > 0:
+            parts.append(f"[{cur}][s{i}]xfade=transition={name}:duration={float(t['duration_s']):.3f}:offset={i * d:.3f}[x{i}]")
+        else:
+            # concat liefert Zeitbasis 1/1000000, xfade verlangt 1/FPS auf
+            # beiden Eingaengen - harte Schnitte deshalb per settb auf die
+            # Szenen-Zeitbasis zuruecksetzen, sonst bricht der Graph beim
+            # naechsten xfade mit "timebase do not match" ab.
+            parts.append(f"[{cur}][s{i}]concat=n=2:v=1:a=0,settb=1/{FPS}[x{i}]")
+        cur = f"x{i}"
+    box = "box=1:boxcolor=black@0.78:boxborderw=18"
+    lab = (f"drawtext=fontfile={FONT}:textfile={textfiles['label']}:fontsize=40:fontcolor=white:{box}:line_spacing=8:"
+           f"x=(w-text_w)/2:y=250:enable='lt(t,{LABEL_SECONDS})+gt(t,{total - LABEL_SECONDS:.3f})'")
+    plate = (f"drawbox=x={LABEL_PLATE[0]}:y={LABEL_PLATE[1]}:w={LABEL_PLATE[2]}:h={LABEL_PLATE[3]}:"
+             f"color=black@{LABEL_PLATE_OPACITY}:t=fill:"
+             f"enable='lt(t,{LABEL_SECONDS})+gt(t,{total - LABEL_SECONDS:.3f})'")
+    end = (f"drawtext=fontfile={FONT}:textfile={textfiles['end']}:fontsize=48:fontcolor=white:{box}:line_spacing=10:"
+           f"x=(w-text_w)/2:y=h*0.55:enable='gt(t,{total - LABEL_SECONDS:.3f})'")
+    overlays = [_hook_filter_creative(textfiles["hook"], total)]
+    for li, lt in enumerate(plan.get("lower_thirds") or []):
+        if lt.get("kind") == "section" and lt.get("applied") and li in lt_textfiles:
+            overlays += _section_lt_filters(lt, lt_textfiles[li])
+    overlays += [plate, lab, end]
+    fo = f"fade=t=in:st=0:d=0.12,fade=t=out:st={total - 1.0:.3f}:d=1.0"
+    parts.append(f"[{cur}]" + ",".join(overlays) + f",{fo}[vout]")
+    return ";".join(parts)
+
+
 def render(scenes: Sequence[Path], audio: Path, out: Path, *, total: float, hook: str, label: str, endcard: str,
-           workdir: Path) -> Dict:
+           workdir: Path, creative: Optional[Dict] = None) -> Dict:
     if not shutil.which("ffmpeg"):
         raise RenderError("ffmpeg missing")
     workdir.mkdir(parents=True, exist_ok=True)
@@ -131,12 +222,28 @@ def render(scenes: Sequence[Path], audio: Path, out: Path, *, total: float, hook
         p.write_text(_wrap(txt, w, ln), encoding="utf-8")
         tf[k] = p
     n = len(scenes)
-    durs = scene_durations(n, total)
+    lt_tf: Dict[int, Dict[str, Path]] = {}
+    if creative is not None:
+        durs = [float(creative["scene_duration_s"])] * n
+        for li, lt in enumerate(creative.get("lower_thirds") or []):
+            if lt.get("kind") != "section" or not lt.get("applied"):
+                continue
+            entry: Dict[str, Path] = {}
+            p = workdir / f"lt{li}.txt"
+            p.write_text(_wrap(str(lt.get("title") or ""), 30, 2), encoding="utf-8")
+            entry["title"] = p
+            if str(lt.get("subtitle") or "").strip():
+                ps = workdir / f"lts{li}.txt"
+                ps.write_text(_wrap(str(lt["subtitle"]), 36, 1), encoding="utf-8")
+                entry["subtitle"] = ps
+            lt_tf[li] = entry
+    else:
+        durs = scene_durations(n, total)
     args: List[str] = []
     for s, d in zip(scenes, durs):
         args += (["-stream_loop", "-1"] if Path(s).suffix.lower() in VID else ["-framerate", str(FPS), "-loop", "1"]) + ["-t", f"{d + 0.5:.3f}", "-i", str(s)]
     args += ["-i", str(audio)]
-    flt = build_filter(n, total, tf, True)
+    flt = build_filter_creative(n, total, tf, lt_tf, creative) if creative is not None else build_filter(n, total, tf, True)
     flt += f";[{n}:a]atrim=duration={total:.3f},afade=t=in:st=0:d=0.05,afade=t=out:st={total - 1.5:.3f}:d=1.5,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.84,aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo[aout]"
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["ffmpeg", "-nostdin", "-y", *args, "-filter_complex", flt, "-map", "[vout]", "-map", "[aout]", "-t", f"{total:.3f}",
@@ -145,7 +252,10 @@ def render(scenes: Sequence[Path], audio: Path, out: Path, *, total: float, hook
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=1500)
     if r.returncode != 0:
         raise RenderError("ffmpeg failed: " + (r.stderr or "")[-600:])
-    return {"scene_durations_s": [round(d, 3) for d in durs], "probe": probe(out)}
+    result: Dict = {"scene_durations_s": [round(d, 3) for d in durs], "probe": probe(out)}
+    if creative is not None:
+        result["creative"] = creative
+    return result
 
 
 def extract_frame(video: Path, t: float, dest: Path) -> Path:
