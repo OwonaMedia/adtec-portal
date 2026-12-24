@@ -4,6 +4,8 @@ Entscheidung: keine Vercel-Crons und kein Vercel Pro. `vercel.json` enthält kei
 
 **Am Server wird nichts eingerichtet, solange Firmin das nicht freigibt.** Die Datei `ops/contabo/crontab.example` ist nur das Beispiel. Sie wird von diesem Repo nicht installiert, und hier wird kein Server, kein DNS und keine Vercel-Einstellung angefasst.
 
+Für den Social-Job gibt es inzwischen den gebauten systemd-Weg (Repo `workers/tenant-reels/systemd/`): `tenant-social@.service` + `tenant-social@.timer` (alle 15 Minuten, Muster wie `tenant-blog@`), dazu der Fehler-Reporter (`tenant-social-report@.service` + Drop-in `report.conf`, Skript `ops/tenant_social_report.py`). `deploy.sh` installiert diese Einheiten deaktiviert und startet nichts. Aktivierung ist ein eigener Freigabe-Schritt je Mandant (siehe „Ablauf" unten und `docs/SOCIAL.md`).
+
 ## Endpunkte
 
 Die Adressen sind aus dem Internet erreichbar. Der Aufruf braucht den Header `Authorization: Bearer` und den Wert von `CRON_SECRET`.
@@ -35,3 +37,10 @@ Die Ruhezeit 00:30–07:00 CET gilt nur für einen Job, der Nachrichten an Endku
 3. Log-Verzeichnis anlegen, zum Beispiel `/var/log/portal-cron/`.
 4. Die Zeilen aus `ops/contabo/crontab.example` prüfen und erst dann in die Crontab des Servers übernehmen.
 5. Einmal von Hand aufrufen und nur den HTTP-Status lesen. 401 heißt falscher Header, 503 ohne Körper `unavailable` heißt fehlende Variable.
+
+Für Social stattdessen der systemd-Weg (je Mandant ein eigener Freigabe-Schritt):
+
+1. Social-Zugangsdaten und `SOCIAL_*_ENABLED` in der App-Umgebung des Mandanten eintragen (heute stehen sie nur in den Worker-Umgebungen) und die `TODO_`-Platzhalter in `tenants/<id>/social.json` durch die echten Handles/IDs ersetzen.
+2. `workers/tenant-reels/deploy/deploy.sh` ausführen (installiert die Social-Einheiten deaktiviert, startet nichts).
+3. Timer je Mandant aktivieren: `systemctl enable --now tenant-social@<id>.timer`.
+4. Einen Lauf im Journal prüfen (`tenant-social@<id>.service`: HTTP 200). Echtes Posten erst mit Stufe 2 (Testmodus aus) als eigene Freigabe.

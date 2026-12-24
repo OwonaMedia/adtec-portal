@@ -13,11 +13,13 @@ for t in adtec nhy; do
   [ -e "$f" ] || { install -m 600 -o root -g root "$SRC/env/$t.env.example" "$f"; }
   chmod 600 "$f"
 done
-install -m 644 "$SRC/systemd/tenant-reels@.service" "$SRC/systemd/tenant-reels@.timer" "$SRC/systemd/tenant-blog@.service" "$SRC/systemd/tenant-blog@.timer" /etc/systemd/system/
+install -m 644 "$SRC/systemd/tenant-reels@.service" "$SRC/systemd/tenant-reels@.timer" "$SRC/systemd/tenant-blog@.service" "$SRC/systemd/tenant-blog@.timer" "$SRC/systemd/tenant-social@.service" "$SRC/systemd/tenant-social@.timer" "$SRC/systemd/tenant-social-report@.service" /etc/systemd/system/
+install -D -m 644 "$SRC/../../ops/tenant_social_report.py" /opt/tenant-social-report/tenant_social_report.py
 for t in adtec nhy; do
-  mkdir -p /etc/systemd/system/tenant-reels@$t.timer.d /etc/systemd/system/tenant-blog@$t.timer.d
+  mkdir -p /etc/systemd/system/tenant-reels@$t.timer.d /etc/systemd/system/tenant-blog@$t.timer.d /etc/systemd/system/tenant-social@$t.service.d
   install -m 644 "$SRC/systemd/slots/$t.conf" /etc/systemd/system/tenant-reels@$t.timer.d/slots.conf
   install -m 644 "$SRC/systemd/slots/blog-$t.conf" /etc/systemd/system/tenant-blog@$t.timer.d/slots.conf
+  install -m 644 "$SRC/systemd/tenant-social@.service.d/report.conf" /etc/systemd/system/tenant-social@$t.service.d/report.conf
 done
 systemctl daemon-reload
 echo "deployed; units are not enabled"
