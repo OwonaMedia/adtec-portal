@@ -1,0 +1,11 @@
+[Unit]
+Description=Tenant social report (%i): plain-language error note to the admin chat after a failed social job call
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Reporter only ever talks to the central admin chat, never to tenant/customer chats.
+# It reads the journal of tenant-social@%i.service and sends only on a real error.
+ExecStart=/usr/bin/python3 /opt/tenant-social-report/tenant_social_report.py %i
+Nice=10
+TimeoutStartSec=120

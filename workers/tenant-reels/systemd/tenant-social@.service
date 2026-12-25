@@ -1,0 +1,12 @@
+[Unit]
+Description=Tenant social job call (%i): POST /api/jobs/social (the job itself runs in the portal)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Portal origin from the tenant env file, secret from /etc/portal-cron/<tenant>.env (600, root): CRON_SECRET only.
+EnvironmentFile=/etc/tenant-reels/%i.env
+EnvironmentFile=-/etc/portal-cron/%i.env
+ExecStart=/bin/bash -c 'test -n "$CRON_SECRET" -a -n "$PORTAL_BASE_URL" || { echo "not configured"; exit 0; }; body=$(mktemp /tmp/tenant-social-body.XXXXXX); http=$(mktemp /tmp/tenant-social-http.XXXXXX); printf "header = \"Authorization: Bearer %%s\"\n" "$CRON_SECRET" | curl -sS -K - -X POST -o "$body" -w "%%{http_code}" --max-time 600 "$PORTAL_BASE_URL/api/jobs/social" > "$http"; rc=$?; echo "social job HTTP $(cat "$http") body: $(head -c 2000 "$body" 2>/dev/null)"; rm -f "$body" "$http"; exit $rc'
+Nice=10
+TimeoutStartSec=700
