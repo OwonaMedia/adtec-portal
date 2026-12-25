@@ -11,6 +11,9 @@ speech stays intelligible over the bed.
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
 import subprocess
 import time
 import urllib.error
@@ -301,6 +304,58 @@ def make_music(cfg: Config, dest: Path, duration: int, *,
                 res.path, res.source = dest, "synth_fallback"
                 return res
             raise RuntimeError("MUSIC_BUSY_WINDOW: owona-music left free for NDASI/OM")
+    # Phase 4 (Team-Regel Firmin 18.12.2026): Das zentrale Regie/
+    # Komponist-Team liefert das Bett (echte Library-Samples,
+    # Echt-Noten-Gate) - erst NACH dem Busy-Window-Block oben, damit
+    # der Render nicht in NDASI/OM-Slots laeuft. Team-Record
+    # (team_music.json neben dest: direction_log + composition_log
+    # + Gate) ist der Herkunfts-Beweis; Fehlschlag wird benannt,
+    # danach laeuft der bisherige Pfad unveraendert weiter.
+    # Schalter TENANT_TEAM_MUSIC, Default an. Geteilte Basis (gilt
+    # fuer alle Mandanten; ADTEC bleibt per Timer aus, NHY Test).
+    if os.environ.get("TENANT_TEAM_MUSIC", "1").strip() \
+            not in {"0", "false", "FALSE", "no"}:
+        try:
+            from . import team_music as _teammod
+            _script = str(job.get("script") or job.get("hook")
+                          or job.get("title") or "")
+            _sentences = [s.strip() for s in
+                          re.split(r"(?<=[.!?])\s+", _script)
+                          if s.strip()]
+            if not _sentences:
+                _sentences = [cfg.tenant_id]
+            _per = max(1.0, float(duration) / len(_sentences))
+            _team = _teammod.team_music_for(
+                _sentences, [_per] * len(_sentences),
+                brand=f"tenant:{cfg.tenant_id}",
+                genre="Dokumentation",
+                theme=str(job.get("title") or job.get("hook") or ""),
+                seed=salt or str(plan.seed), dest_dir=dest.parent,
+                target_duration_s=float(duration))
+            (dest.parent / "team_music.json").write_text(
+                json.dumps(
+                    {"ok": _team["ok"], "error": _team["error"],
+                     "accepted": _team.get("accepted"),
+                     "direction_log": _team.get("direction_log"),
+                     "composition_log": _team.get("composition_log"),
+                     "render_gate": (_team.get("render") or {}).get(
+                         "real_notes_gate")},
+                    ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8")
+            if _team["ok"]:
+                shutil.copyfile(_team["path"], dest)
+                _comp = _team.get("composition") or {}
+                return MusicResult(
+                    path=dest, source="composer_team",
+                    genre=str(_comp.get("genre") or ""),
+                    tempo=int(_comp.get("bpm") or 0),
+                    mood=mood_hint, seed=plan.seed,
+                    variant_id="team", reason="phase4_team_route")
+            print(f"music: team route failed ({_team['error']}) - "
+                  f"owona-music path continues", flush=True)
+        except Exception as exc:
+            print(f"music: team path error {exc!r} - owona-music "
+                  f"path continues", flush=True)
     got = owona_music(cfg, dest, plan, duration)
     if got.source == "owona-music":
         record_music_plan(hist, plan, extra={"tenant": cfg.tenant_id, "salt": (salt or "")[:60], "job_id": got.job_id})
