@@ -1,5 +1,12 @@
 # Agenten-Änderungen
 
+## 2026-12-25 – NHY-Branding-Manifest auf enabled=true (Ersatz für PR #68)
+
+- Was: `tenants/nhy/branding.json`: `enabled` auf `true` (Stand Server seit 15.12., `TR_BRANDING_ENABLED=1` in `/etc/tenant-reels/nhy.env`).
+- Warum: Das Manifest soll den echten Stand zeigen; PR #68 (16.12.) war gegen den heutigen Main nicht mehr konfliktfrei mergebar und wurde frisch neu aufgesetzt.
+- Wo: nur `tenants/nhy/branding.json` + dieser Eintrag. Kein Code, kein Server angefasst (das Manifest wird zur Laufzeit nicht gelesen; der Worker liest den Env-Schalter).
+- Freigabe: Firmin, 25.12.2026 („Go: PRs #56/#68 prüfen, ggf. frisch aufsetzen + mergen").
+
 ## 2026-12-16 – ADTEC-Branding-Manifest: Outro-Prüfsummen nachgezogen
 
 - Was: `tenants/adtec/branding.json`: SHA-256 und Größe von `outro-portrait.mp4` (11795c9c…, 363178 Byte) und `outro-landscape.mp4` (2ba1c531…, 446331 Byte) auf die Handle-Fassung vom 15.12. gesetzt. Außerdem `enabled` auf `true` (Stand Server seit 15.12., `TR_BRANDING_ENABLED=1`).
