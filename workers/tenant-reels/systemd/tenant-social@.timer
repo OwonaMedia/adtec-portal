@@ -1,0 +1,13 @@
+[Unit]
+Description=Tenant social job (%i), every 15 minutes (the job itself only sends inside postingSlots)
+# Installed disabled. deploy.sh does not enable or start this timer.
+# Same interval for every tenant, no drop-in needed: whether a post goes out is
+# decided by postingSlots and the SOCIAL_* switches in the portal (docs/SOCIAL.md).
+
+[Timer]
+OnCalendar=*:0/15:00 Europe/Berlin
+Persistent=false
+RandomizedDelaySec=0
+
+[Install]
+WantedBy=timers.target
