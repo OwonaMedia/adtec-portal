@@ -38,6 +38,24 @@ function plusDays(y: string, m: string, d: string, days: number): { y: string; m
   };
 }
 
+// Kleinster Abstand zwischen zwei aufeinanderfolgenden Sendezeiten, zyklisch
+// über Mitternacht (letzter Slot des Tages zum ersten des Folgetags), in
+// Wanduhr-Minuten. Der Planungs-Abstand (cooldownHours) muss darunter liegen,
+// sonst überspringt die Planung den engeren Tages-Slot.
+export function minSlotGapMinutes(slots: readonly string[]): number {
+  const minutes = [...slots]
+    .filter((slot) => /^\d{2}:\d{2}$/.test(slot))
+    .map((slot) => Number(slot.slice(0, 2)) * 60 + Number(slot.slice(3, 5)))
+    .sort((a, b) => a - b);
+  if (minutes.length < 2) throw new Error("Keine Sendezeiten");
+  let gap = 24 * 60;
+  for (let i = 0; i < minutes.length; i += 1) {
+    const wrap = i === minutes.length - 1 ? 24 * 60 : 0;
+    gap = Math.min(gap, minutes[(i + 1) % minutes.length] + wrap - minutes[i]);
+  }
+  return gap;
+}
+
 // Nächster Slot strikt nach `after`, in der genannten Zeitzone.
 export function nextSlot(after: Date, slots: readonly string[], timeZone: string): Date {
   const times = [...slots].filter((slot) => /^\d{2}:\d{2}$/.test(slot)).sort();
