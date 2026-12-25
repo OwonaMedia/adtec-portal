@@ -15,7 +15,7 @@ from .config import Config
 
 
 class PortalError(RuntimeError):
-    pass
+    status = None  # HTTP-Status, wenn die Ablehnung vom Portal kam (z. B. 409 = veralteter Claim)
 
 
 class PortalClient:
@@ -42,6 +42,7 @@ class PortalClient:
                 if e.code in (401, 403):
                     raise PortalError(f"portal auth rejected ({e.code})") from None
                 last = PortalError(f"portal HTTP {e.code}")
+                last.status = e.code
                 if e.code < 500 and e.code != 429:
                     raise last from None
             except (urllib.error.URLError, TimeoutError, OSError) as e:

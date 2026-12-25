@@ -8,6 +8,7 @@ export type ReelResultInput = {
   status: string;
   externalIds: Record<string, string>;
   error: string;
+  claimedAt: string | null;
 };
 
 export type ReelResultApplied = {
@@ -52,6 +53,7 @@ export function readReelResult(body: unknown): ReelResultInput | null {
   if (row.durationSeconds != null && typeof row.durationSeconds !== "number") return null;
   if (row.externalIds != null && (typeof row.externalIds !== "object" || Array.isArray(row.externalIds))) return null;
   if (row.error != null && typeof row.error !== "string") return null;
+  if (row.claimedAt != null && (typeof row.claimedAt !== "string" || Number.isNaN(Date.parse(row.claimedAt)))) return null;
   const externalIds: Record<string, string> = {};
   if (row.externalIds && typeof row.externalIds === "object") {
     for (const [key, value] of Object.entries(row.externalIds as Record<string, unknown>)) {
@@ -65,7 +67,23 @@ export function readReelResult(body: unknown): ReelResultInput | null {
     status: row.status,
     externalIds,
     error: typeof row.error === "string" ? row.error : "",
+    claimedAt: typeof row.claimedAt === "string" ? row.claimedAt : null,
   };
+}
+
+// Claim-Epoche: claimed_at wechselt nur, wenn ein neuer Claim eine abgelaufene
+// Lease uebernimmt. Meldet der Worker die claimed_at seines Claims zurueck und
+// sie ist unveraendert, gehoert die Zeile noch zu genau diesem Claim – ein
+// blosser Lease-Ablauf (langer Render unter Last) ist dann kein Ablehnungsgrund.
+// Weicht sie ab, hat ein echter Re-Claim stattgefunden und die Meldung des alten
+// Workers ist veraltet. Ohne mitgeschickte Epoche (alter Worker) gilt das
+// bisherige Verhalten: keine Epochen-Pruefung.
+export function claimIsStale(currentClaimedAtMs: number | null, reportedClaimedAt: string | null): boolean {
+  if (!reportedClaimedAt) return false;
+  const reported = Date.parse(reportedClaimedAt);
+  if (Number.isNaN(reported)) return true;
+  if (currentClaimedAtMs == null) return true;
+  return currentClaimedAtMs !== reported;
 }
 
 // Testmodus speichert die Datei, aber keine Plattform-IDs und keinen veröffentlichten Stand.

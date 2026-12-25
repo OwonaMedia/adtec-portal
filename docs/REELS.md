@@ -48,6 +48,7 @@ Steht kein Plan an und ist der Abstand seit der letzten Aktivität verstrichen, 
     "authorName": "",
     "blogPath": "/blog/slug?lang=en",
     "leaseUntil": "2026-01-01T00:30:00.000Z",
+    "claimedAt": "2026-01-01T00:00:00.000Z",
     "publishOnly": false,
     "branding": {
       "wordmark": "",
@@ -72,13 +73,16 @@ Bei `publishOnly: true` kommen `videoUrl`, `coverUrl`, `durationSeconds` und `ex
   "durationSeconds": 36,
   "status": "rendered",
   "externalIds": { "youtube": "abc123" },
-  "error": ""
+  "error": "",
+  "claimedAt": "2026-01-01T00:00:00.000Z"
 }
 ```
 
 `videoUrl` und `coverUrl` sind öffentliche https-Adressen ohne Benutzername. `durationSeconds` ist eine ganze Zahl von 1 bis 180. `status` ist `rendered`, `published` oder `failed`. `externalIds` gilt nur im Live-Modus und nur für Facebook, Instagram, YouTube und TikTok. `error` wird gekürzt und von Geheimnissen befreit, bevor es in der Zeile landet.
 
 Erlaubte Übergänge von `claimed`, `rendered`, `gated` oder `failed`. `published` bleibt `published`. `rejected`, `blocked` und `planned` lehnen das Ergebnis mit 409 ab. Eine unbekannte Zeile ist 404. Ein kaputter Körper ist 400.
+
+Lease und Claim-Epoche: Die Lease (30 Minuten) steuert nur, ab wann eine liegen gebliebene Zeile erneut beansprucht werden darf. Der Worker schickt im Ergebnis die `claimedAt` seines Claims mit (Claim-Epoche). Ist sie unverändert, nimmt das Portal das Ergebnis auch nach Lease-Ablauf an – ein langer Render unter Last stirbt nicht mehr an der Lease. Hat ein neuer Claim die Zeile übernommen (`claimedAt` gewechselt), lehnt das Portal die alte Meldung mit 409 (`stale_claim`) ab; der alte Worker führt seinen Lauf dann lokal als Lease-Verlust. Ohne `claimedAt` (alter Worker) gilt das bisherige Verhalten ohne Epochen-Prüfung.
 
 ## Stände
 

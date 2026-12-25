@@ -388,7 +388,8 @@ def normalize_reel(reel: Dict[str, Any], cfg: Config) -> Dict[str, Any]:
             "script": script, "hook": _first_sentence(script), "title": _first_sentence(script),
             "caption": str(caps.get("facebook") or caps.get("instagram") or ""), "captions": caps, "keywords": kws[:6],
             "seconds": int(sc.get("durationMax") or 0) and min(int(sc.get("durationMax")), max(30, int(sc.get("durationMin") or 30)) + 10),
-            "lease_until": reel.get("leaseUntil"), "portal_voice_hint": reel.get("voiceMode"), "blog_path": reel.get("blogPath"),
+            "lease_until": reel.get("leaseUntil"), "claimed_at": reel.get("claimedAt"),
+            "portal_voice_hint": reel.get("voiceMode"), "blog_path": reel.get("blogPath"),
             "publish_only": bool(reel.get("publishOnly")), "video_url": str(reel.get("videoUrl") or ""),
             "cover_url": str(reel.get("coverUrl") or ""), "duration_seconds": reel.get("durationSeconds"),
             "external_ids": ext}
@@ -403,9 +404,6 @@ def lease_remaining(job: Dict[str, Any], now: Optional[datetime] = None) -> Opti
     except ValueError:
         return None
     return (dt - (now or datetime.now(timezone.utc))).total_seconds()
-
-
-LEASE_MARGIN_S = 120
 
 
 def portal_payload(res: Dict[str, Any], effective_live: bool) -> Dict[str, Any]:
@@ -448,25 +446,33 @@ def run_once(cfg: Config, client: Optional[PortalClient] = None, now=None) -> Di
     effective_live = c["mode"] == "live" and not cfg.test_mode
     job = normalize_reel(c["reel"], cfg)
     rem = lease_remaining(job)
-    if rem is not None and rem < LEASE_MARGIN_S:
+    if rem is not None and rem < 0:
+        # Nur der tote Claim (Lease schon bei Ankunft der Antwort abgelaufen,
+        # z. B. Uhren-Versatz) stoppt vor dem Render. Ein Ablauf WAEHREND des
+        # Renders ist dagegen normal: Das Portal entscheidet anhand der
+        # Claim-Epoche (claimed_at), ob die Meldung noch zu diesem Claim gehoert.
         res = {"id": job["id"], "status": "failed", "error": "LEASE_EXPIRED before render start"}
     elif job.get("publish_only"):
         cfg_run = dataclasses.replace(cfg, test_mode=not effective_live)   # never post unless portal=live AND local live
         res = publish_only_job(job, cfg_run)
-        rem = lease_remaining(job)
-        if res.get("status") in ("rendered", "posted", "test_rendered") and rem is not None and rem < 0:
-            res = {**res, "status": "failed", "error": "LEASE_EXPIRED after publish (portal may have re-claimed the job)"}
     else:
         cfg_run = dataclasses.replace(cfg, test_mode=not effective_live)   # never post unless portal=live AND local live
         res = process_job(job, cfg_run, public_copy=effective_live or cfg.report_in_test_mode)
-        rem = lease_remaining(job)
-        if res.get("status") in ("rendered", "posted", "test_rendered") and rem is not None and rem < 0:
-            res = {**res, "status": "failed", "error": "LEASE_EXPIRED after render (portal may have re-claimed the job)"}
     report = res.get("status") == "failed" or effective_live or cfg.report_in_test_mode
     if report:
+        payload = portal_payload(res, effective_live)
+        if job.get("claimed_at"):
+            payload["claimedAt"] = job["claimed_at"]
         try:
-            client.post_result(str(job["id"]), portal_payload(res, effective_live))
+            client.post_result(str(job["id"]), payload)
         except PortalError as e:
-            res["report_error"] = str(e)
+            if getattr(e, "status", None) == 409 and res.get("status") != "failed":
+                # Das Portal hat die Meldung als veraltet abgelehnt: Ein neuer
+                # Claim besitzt die Zeile inzwischen. Lokal als Lease-Verlust
+                # fuehren; die Zeile gehoert dem neuen Claim, nichts ueberschreiben.
+                res = {**res, "status": "failed",
+                       "error": "LEASE_EXPIRED (portal re-claimed the job)"}
+            else:
+                res["report_error"] = str(e)
     return res
 
