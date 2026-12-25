@@ -1,5 +1,6 @@
 import { readTenantFile } from "./bundled-tenant";
 import { REEL_PLATFORMS, type ReelPlatform } from "./reels-gate";
+import { minSlotGapMinutes } from "./slots";
 
 export type ReelsConfig = {
   enabled: boolean;
@@ -82,7 +83,19 @@ export function loadReelsConfig(id: string, cwd = process.cwd()): ReelsConfig {
   if (span.minSeconds !== 30 || span.maxSeconds !== 45) fail(path, "length");
   if (raw.sceneCount !== 5) fail(path, "sceneCount");
   if (raw.maxAiStills !== 1) fail(path, "maxAiStills");
-  if (raw.cooldownHours !== 11) fail(path, "cooldownHours");
+  // Der gespeicherte cooldownHours-Wert ist eine Obergrenze. Wirksam wird
+  // der kleinere Wert aus Obergrenze und kleinstem Slot-Abstand minus
+  // 30 Minuten: Mit 11 Stunden gegen 9,5 beziehungsweise 7,5 Stunden
+  // Slot-Abstand hat die Planung sonst systematisch den zweiten Tages-Slot
+  // übersprungen (Befund 23./24.12.2026: zwei Reels pro Tag erzeugt, nur
+  // eines fällig). So bleibt jeder konfigurierte Slot erreichbar, egal wie
+  // die Obergrenze steht. Lassen die Slots gar keinen positiven Abstand zu,
+  // wird die Konfiguration laut abgelehnt statt still falsch zu planen.
+  const cooldownCap = raw.cooldownHours;
+  if (typeof cooldownCap !== "number" || !Number.isFinite(cooldownCap) || cooldownCap <= 0) fail(path, "cooldownHours");
+  const slotCapHours = minSlotGapMinutes(postingSlots) / 60 - 0.5;
+  if (slotCapHours <= 0) fail(path, "postingSlots lassen keinen Abstand unter dem Slot-Abstand zu");
+  const cooldownHours = Math.min(cooldownCap, slotCapHours);
 
   const hashtagsRaw = raw.hashtags;
   if (!Array.isArray(hashtagsRaw) || !hashtagsRaw.length || hashtagsRaw.length > 4) fail(path, "hashtags");
@@ -132,7 +145,7 @@ export function loadReelsConfig(id: string, cwd = process.cwd()): ReelsConfig {
     durationMax: 45,
     sceneCount: 5,
     maxAiStills: 1,
-    cooldownHours: 11,
+    cooldownHours,
     wordmark: text(raw.wordmark, path, "wordmark", 2, 40),
     brandClose: pair(raw.brandClose, path, "brandClose", 8, 80),
     cta: pair(raw.cta, path, "cta", 2, 40),

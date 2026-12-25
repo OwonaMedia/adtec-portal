@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { voiceMode } from "../lib/reels-voice.ts";
 import { selectClaim, selectClaimPick, REEL_LEASE_MS, REEL_COOLDOWN_MS } from "../lib/reels-claim.ts";
+import { minSlotGapMinutes, nextSlot } from "../lib/slots.ts";
 import { gateReelCaption, buildReelCaptions } from "../lib/reels-gate.ts";
 import { composeReel } from "../lib/reels-plan.ts";
 import { loadReelsConfig } from "../lib/reels-config.ts";
@@ -250,7 +252,8 @@ test("Schalter: aus, Testmodus an, Mandantendatei", () => {
     assert.equal(cfg.durationMax, 45);
     assert.equal(cfg.sceneCount, 5);
     assert.equal(cfg.maxAiStills, 1);
-    assert.equal(cfg.cooldownHours, 11);
+    assert.equal(cfg.cooldownHours, id === "nhy" ? 9 : 7);
+    assert.ok(cfg.cooldownHours * 60 < minSlotGapMinutes(cfg.postingSlots), `${id}: Abstand unter Slot-Abstand`);
     assert.equal(cfg.aiNoticeReview, "approved 2026-12-03");
     assert.equal(cfg.notices.fr.clone, undefined);
     const raw = readFileSync(join(root, "tenants", id, "reels.json"), "utf8");
@@ -277,6 +280,76 @@ test("Schalter: aus, Testmodus an, Mandantendatei", () => {
   assert.match(reelTimer, /REELS_TEST_MODE=1/);
   assert.equal(slot("adtec.conf").includes("07:15"), false);
   assert.equal(slot("nhy.conf").includes("21:30"), false);
+});
+
+test("Slot-Abstand: kleinster Abstand je Mandant, zyklisch über Mitternacht", () => {
+  assert.equal(minSlotGapMinutes(["10:30", "18:00"]), 450); // ADTEC: 7,5 h
+  assert.equal(minSlotGapMinutes(["11:30", "21:00"]), 570); // NHY: 9,5 h
+  assert.equal(minSlotGapMinutes(["21:00", "11:30"]), 570); // Reihenfolge egal
+  assert.equal(minSlotGapMinutes(["23:00", "01:00"]), 120); // Sprung über Mitternacht zählt
+});
+
+test("Planung: beide Tages-Slots werden belegt, der zweite wird nicht mehr gefressen", () => {
+  // Spiegelt die Cursor-Logik von attachReels (lib/reels-service.ts): Nach
+  // jedem vergebenen Slot springt der Cursor um den Abstand minus 1 Sekunde
+  // weiter, der nächste Slot ist der erste strikt danach. Mit den alten
+  // 11 Stunden landete der zweite Slot immer am Folgetag (Befund NHY
+  // 23./24.12.2026: zwei Reels pro Tag erzeugt, nur eines fällig); mit dem
+  // Abstand unter dem Slot-Abstand bleibt er am selben Tag.
+  const day = (date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(date);
+  for (const id of ["adtec", "nhy"]) {
+    const cfg = loadReelsConfig(id, root);
+    const cooldownMs = cfg.cooldownHours * HOUR;
+    const start = new Date("2026-06-15T04:00:00Z"); // Montag 06:00 Uhr Berlin
+    const first = nextSlot(start, cfg.postingSlots, cfg.timezone);
+    const second = nextSlot(new Date(first.getTime() + cooldownMs - 1000), cfg.postingSlots, cfg.timezone);
+    assert.equal(day(second), day(first), `${id}: zweiter Slot am selben Tag`);
+    const third = nextSlot(new Date(second.getTime() + cooldownMs - 1000), cfg.postingSlots, cfg.timezone);
+    assert.notEqual(day(third), day(first), `${id}: dritter Slot erst am Folgetag`);
+    // Gegenprobe mit dem alten Wert: 11 Stunden hätten den zweiten Slot gefressen.
+    const eaten = nextSlot(new Date(first.getTime() + 11 * HOUR - 1000), cfg.postingSlots, cfg.timezone);
+    assert.notEqual(day(eaten), day(first), `${id}: 11 h hätten den zweiten Slot übersprungen`);
+  }
+});
+
+test("Abstand: zweiter Tages-Slot ist fällig, echtes Duplikat bleibt gesperrt", () => {
+  // NHY-Bild vom 23./24.12.2026: Slot 1 um 11:30 Uhr Berlin veröffentlicht,
+  // Slot 2 um 21:00 Uhr Berlin (9,5 h später) ist geplant und fällig. Mit
+  // 11 Stunden Abstand war er nicht beanspruchbar, mit 9 Stunden ist er es.
+  const published = {
+    id: "one", status: "published", scheduledAt: Date.parse("2026-06-15T09:30:00Z"),
+    leaseUntil: null, claimedAt: Date.parse("2026-06-15T09:30:00Z"), publishedAt: Date.parse("2026-06-15T09:30:00Z"),
+  };
+  const second = {
+    id: "two", status: "planned", scheduledAt: Date.parse("2026-06-15T19:00:00Z"),
+    leaseUntil: null, claimedAt: null, publishedAt: null,
+  };
+  const slotTwo = Date.parse("2026-06-15T19:00:00Z");
+  assert.equal(selectClaim([published, second], slotTwo, 11 * HOUR), null);
+  assert.equal(selectClaim([published, second], slotTwo, 9 * HOUR), "two");
+  // Eine Stunde nach der Veröffentlichung bleibt ein weiterer Plan gesperrt:
+  // Der Abstand schützt weiter gegen echte Duplikate in kurzer Folge.
+  const early = { ...second, id: "early", scheduledAt: Date.parse("2026-06-15T10:30:00Z") };
+  assert.equal(selectClaim([published, early], Date.parse("2026-06-15T10:30:00Z"), 9 * HOUR), null);
+});
+
+test("Konfiguration: wirksamer Abstand wird aus den Slots abgeleitet, unmögliche Slots abgelehnt", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reels-config-"));
+  const base = JSON.parse(readFileSync(join(root, "tenants", "adtec", "reels.json"), "utf8"));
+  const write = (id, raw) => {
+    mkdirSync(join(dir, "tenants", id), { recursive: true });
+    writeFileSync(join(dir, "tenants", id, "reels.json"), JSON.stringify(raw));
+  };
+  // Gespeicherte Obergrenze 11 h (Altstand): wirksam werden 7 h
+  // (Slot-Abstand 7,5 h minus 30 Minuten) – der zweite Slot bleibt erreichbar.
+  write("cooldowncap", { ...base, cooldownHours: 11 });
+  assert.equal(loadReelsConfig("cooldowncap", dir).cooldownHours, 7);
+  // Eine Obergrenze unter der Slot-Kappe bleibt unverändert wirksam.
+  write("cooldownlow", { ...base, cooldownHours: 5 });
+  assert.equal(loadReelsConfig("cooldownlow", dir).cooldownHours, 5);
+  // Slots, die keinen positiven Abstand darunter lassen, sind ein Fehler.
+  write("cooldownbad", { ...base, postingSlots: ["10:30", "10:45"] });
+  assert.throws(() => loadReelsConfig("cooldownbad", dir), /Slot-Abstand/);
 });
 
 test("Publish-only: gerenderte Zeile mit Datei geht nach dem Plan, nie in der Sperrzeit", () => {
