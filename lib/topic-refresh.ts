@@ -4,6 +4,12 @@ import { loadSocialConfig } from "./social-config";
 import { tenantIdFrom } from "./tenant";
 import { completeJson, llmConfigured } from "./content-gen";
 import {
+  buildFutureTopicPrompt,
+  FUTURE_CATEGORY,
+  futureQuota,
+  mergeTopicBatch,
+} from "./future-topics";
+import {
   buildTopicPrompt,
   DEFAULT_SITE_PAGES,
   dedupeTopics,
@@ -48,13 +54,32 @@ export async function proposeSiteTopics(input: {
   env: NodeJS.ProcessEnv;
 }): Promise<ProposedTopic[]> {
   if (!llmConfigured(input.env)) return [];
+  const sourceKeys = [...new Set(input.sections.map((section) => section.key))];
   const model = await completeJson(buildTopicPrompt(input.sections, input.categories, input.batchSize), input.env);
   const parsed = topicsFromModel(model, {
     categories: input.categories,
-    sourceKeys: [...new Set(input.sections.map((section) => section.key))],
+    sourceKeys,
     batchSize: input.batchSize,
   });
-  return dedupeTopics(parsed, input.existingTitles);
+  const main = dedupeTopics(parsed, input.existingTitles);
+  // Zukunfts-Schlagseite (Firmin 24.12.2026): eigener zweiter Aufruf, damit die
+  // Beimischung nicht vom Zufall des Haupt-Batches abhaengt. Schlaegt der
+  // Zukunfts-Aufruf fehl oder liefert nichts Gueltiges, bleibt der Haupt-Batch.
+  const quota = futureQuota(input.batchSize, input.categories.includes(FUTURE_CATEGORY));
+  if (!quota || !sourceKeys.length) return main;
+  let future: ProposedTopic[] = [];
+  try {
+    const futureModel = await completeJson(buildFutureTopicPrompt(input.sections, sourceKeys, quota), input.env);
+    const futureParsed = topicsFromModel(futureModel, {
+      categories: [FUTURE_CATEGORY],
+      sourceKeys,
+      batchSize: quota,
+    });
+    future = dedupeTopics(futureParsed, [...input.existingTitles, ...main.map((topic) => topic.title)]);
+  } catch {
+    future = [];
+  }
+  return mergeTopicBatch(main, future, input.batchSize, quota);
 }
 
 export async function refreshSiteTopics(env: NodeJS.ProcessEnv = process.env, options: { force?: boolean } = {}): Promise<RefreshResult> {
