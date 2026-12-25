@@ -30,6 +30,7 @@ def reel(**kw):
 class Portal:
     def __init__(self, response=(200, None)):
         self.response, self.calls = response, []
+        self.post_status = 200
         outer = self
 
         class H(BaseHTTPRequestHandler):
@@ -50,7 +51,7 @@ class Portal:
                 if not self._auth(): return
                 n = int(self.headers.get("Content-Length", 0))
                 outer.calls.append(("POST", self.path, json.loads(self.rfile.read(n))))
-                self.send_response(200); self.end_headers(); self.wfile.write(b'{"ok":true}')
+                self.send_response(outer.post_status); self.end_headers(); self.wfile.write(b'{"ok":true}')
         self.srv = HTTPServer(("127.0.0.1", 0), H)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.srv.server_port}"
@@ -121,14 +122,61 @@ def test_portal_voice_mode_is_only_a_hint(mk, author, lang, hint, expected):
     assert decide_voice(j["author"], j["lang"]).mode == expected
 
 
-def test_lease_expired_reports_failed_and_does_not_render(mk, monkeypatch):
-    old = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
+def test_lease_already_expired_at_claim_reports_failed_and_does_not_render(mk, monkeypatch):
+    # Toter Claim: Die Lease ist schon bei Ankunft der Claim-Antwort abgelaufen
+    # (z. B. Uhren-Versatz). Nur dieser Fall stoppt weiter vor dem Render.
+    old = (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
     p, cfg, c = mk((200, {"mode": "test", "reel": reel(leaseUntil=old)}))
     monkeypatch.setattr(worker, "process_job", lambda *a, **k: pytest.fail("must not render"))
     r = worker.run_once(cfg, c, now=DAY)
     assert r["status"] == "failed"
     post = [x for x in p.calls if x[0] == "POST"][0]
     assert post[2]["status"] == "failed" and "LEASE" in post[2]["error"]
+
+
+def test_short_lease_at_start_still_renders(mk, monkeypatch):
+    # Knappe, aber lebende Lease zu Render-Beginn ist kein Stoppgrund mehr:
+    # Ueber die Annahme entscheidet das Portal per Claim-Epoche, nicht die Uhr.
+    soon = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
+    monkeypatch.setattr(worker, "process_job", lambda job, cfg, **k: {
+        "id": job["id"], "status": "test_rendered", "duration": 36.2,
+        "video_url": "https://v.test/a.mp4", "cover_url": "", "platform_ids": {}})
+    p, cfg, c = mk((200, {"mode": "test", "reel": reel(leaseUntil=soon)}))
+    r = worker.run_once(cfg, c, now=DAY)
+    assert r["status"] == "test_rendered"
+
+
+def test_lease_expires_during_render_reports_result_with_claim_epoch(mk, monkeypatch):
+    # Fall vom 25.12.2026 (NHY 21:00): Die Lease laeuft WAEHREND des Renders ab,
+    # aber niemand claimt den Job neu. Der Worker meldet sein echtes Ergebnis
+    # samt Claim-Epoche (claimedAt); das Portal nimmt es an (Epochen-Test dort).
+    def fake(job, cfg, **k):
+        job["lease_until"] = (datetime.now(timezone.utc) - timedelta(minutes=3)).isoformat().replace("+00:00", "Z")
+        return {"id": job["id"], "status": "test_rendered", "duration": 36.2,
+                "video_url": "https://v.test/a.mp4", "cover_url": "https://v.test/a.jpg", "platform_ids": {}}
+    monkeypatch.setattr(worker, "process_job", fake)
+    p, cfg, c = mk((200, {"mode": "test", "reel": reel(claimedAt="2026-12-25T20:00:06.000Z")}),
+                   TR_REPORT_IN_TEST_MODE="1")
+    r = worker.run_once(cfg, c, now=DAY)
+    assert r["status"] == "test_rendered"
+    post = [x for x in p.calls if x[0] == "POST"][0]
+    assert post[2]["status"] == "rendered"
+    assert post[2]["claimedAt"] == "2026-12-25T20:00:06.000Z"
+
+
+def test_portal_409_stale_claim_marks_lease_expired_locally(mk, monkeypatch):
+    # Echter Re-Claim: Das Portal lehnt die Meldung mit 409 ab (Epoche
+    # gewechselt). Der Worker fuehrt den Lauf lokal als Lease-Verlust und
+    # schreibt nichts weiter ans Portal (genau ein POST-Versuch).
+    monkeypatch.setattr(worker, "process_job", lambda job, cfg, **k: {
+        "id": job["id"], "status": "test_rendered", "duration": 36.2,
+        "video_url": "https://v.test/a.mp4", "cover_url": "", "platform_ids": {}})
+    p, cfg, c = mk((200, {"mode": "test", "reel": reel(claimedAt="2026-12-25T20:00:06.000Z")}),
+                   TR_REPORT_IN_TEST_MODE="1")
+    p.post_status = 409
+    r = worker.run_once(cfg, c, now=DAY)
+    assert r["status"] == "failed" and "LEASE_EXPIRED" in r["error"]
+    assert len([x for x in p.calls if x[0] == "POST"]) == 1
 
 
 def test_test_mode_renders_but_never_posts(mk, monkeypatch):

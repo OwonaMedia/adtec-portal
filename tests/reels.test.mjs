@@ -10,7 +10,7 @@ import { gateReelCaption, buildReelCaptions } from "../lib/reels-gate.ts";
 import { composeReel } from "../lib/reels-plan.ts";
 import { loadReelsConfig } from "../lib/reels-config.ts";
 import { reelsEnabled, reelsMode, reelsTestMode } from "../lib/reels-env.ts";
-import { applyReelResult } from "../lib/reels-result.ts";
+import { applyReelResult, claimIsStale, readReelResult } from "../lib/reels-result.ts";
 
 const root = new URL("..", import.meta.url).pathname;
 const HOUR = 60 * 60 * 1000;
@@ -231,6 +231,47 @@ test("Ergebnis im Testmodus veröffentlicht nichts", () => {
     error: "",
   }, "live");
   assert.equal(bad.ok, false);
+});
+
+test("Claim-Epoche: Meldung nach Lease-Ablauf ohne Re-Claim wird angenommen", () => {
+  // Fall vom 25.12.2026 (NHY 21:00): Claim um 21:00, Lease bis 21:30, Render
+  // fertig 21:33. Niemand hat den Job neu beansprucht – claimed_at steht noch
+  // auf der Claim-Zeit, also ist die Meldung trotz abgelaufener Lease gueltig.
+  const claimMs = Date.parse("2026-12-25T20:00:06.000Z");
+  assert.equal(claimIsStale(claimMs, "2026-12-25T20:00:06.000Z"), false);
+});
+
+test("Claim-Epoche: Meldung nach echtem Re-Claim wird abgelehnt", () => {
+  // Nach Lease-Ablauf hat ein neuer Claim die Zeile uebernommen (claimed_at
+  // gewechselt). Die Meldung des alten Workers traegt die alte Epoche und ist
+  // veraltet – der Doppel-Claim-Schutz bleibt scharf.
+  const reclaimedMs = Date.parse("2026-12-25T20:31:00.000Z");
+  assert.equal(claimIsStale(reclaimedMs, "2026-12-25T20:00:06.000Z"), true);
+  // Zeile ohne claimed_at, aber Worker meldet eine Epoche: Widerspruch, ablehnen.
+  assert.equal(claimIsStale(null, "2026-12-25T20:00:06.000Z"), true);
+  // Ohne mitgeschickte Epoche (alter Worker) keine Pruefung: bisheriges Verhalten.
+  assert.equal(claimIsStale(reclaimedMs, null), false);
+});
+
+test("Claim-Epoche: Ergebnis-Parsing behaelt claimedAt und lehnt Muell ab", () => {
+  const ok = readReelResult({
+    status: "rendered", videoUrl: "https://example.test/reel.mp4", coverUrl: null,
+    durationSeconds: 36, externalIds: {}, error: "", claimedAt: "2026-12-25T20:00:06.000Z",
+  });
+  assert.equal(ok?.claimedAt, "2026-12-25T20:00:06.000Z");
+  const missing = readReelResult({
+    status: "rendered", videoUrl: "https://example.test/reel.mp4", coverUrl: null,
+    durationSeconds: 36, externalIds: {}, error: "",
+  });
+  assert.equal(missing?.claimedAt, null);
+  assert.equal(readReelResult({
+    status: "rendered", videoUrl: "https://example.test/reel.mp4", coverUrl: null,
+    durationSeconds: 36, externalIds: {}, error: "", claimedAt: "kein-datum",
+  }), null);
+  assert.equal(readReelResult({
+    status: "rendered", videoUrl: "https://example.test/reel.mp4", coverUrl: null,
+    durationSeconds: 36, externalIds: {}, error: "", claimedAt: 42,
+  }), null);
 });
 
 test("Schalter: aus, Testmodus an, Mandantendatei", () => {

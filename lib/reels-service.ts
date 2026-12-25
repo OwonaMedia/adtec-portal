@@ -6,7 +6,7 @@ import { loadReelsConfig, type ReelsConfig } from "./reels-config";
 import { reelsEnabled, reelsMode } from "./reels-env";
 import { gateReelCaption, isReelPlatform } from "./reels-gate";
 import { composeReel } from "./reels-plan";
-import { applyReelResult, readReelResult } from "./reels-result";
+import { applyReelResult, claimIsStale, readReelResult } from "./reels-result";
 import { voiceMode } from "./reels-voice";
 import { nextSlot } from "./slots";
 import { loadSocialConfig } from "./social-config";
@@ -168,7 +168,7 @@ export async function claimNextReel(env: NodeJS.ProcessEnv = process.env, now = 
       lease_until = ${lease},
       updated_at = now()
       where id = ${id}
-      returning id, lang, voice_mode, script, scene_plan, captions, author_name, lease_until, blog_post_id,
+      returning id, lang, voice_mode, script, scene_plan, captions, author_name, lease_until, claimed_at, blog_post_id,
       video_url, cover_url, duration_s, external_ids`;
     return updated[0] ?? null;
   });
@@ -192,6 +192,7 @@ export async function claimNextReel(env: NodeJS.ProcessEnv = process.env, now = 
       authorName: String(claimed.author_name),
       blogPath,
       leaseUntil: new Date(claimed.lease_until as Date).toISOString(),
+      claimedAt: new Date(claimed.claimed_at as Date).toISOString(),
       publishOnly,
       ...(publishOnly
         ? {
@@ -223,12 +224,21 @@ export async function recordReelResult(id: string, body: unknown, env: NodeJS.Pr
   const parsed = readReelResult(body);
   if (!parsed) return { http: 400, body: { ok: false } };
   const sql = db();
-  const rows = await sql`select id, status, blog_post_id from reels where id = ${id}`;
+  const rows = await sql`select id, status, blog_post_id, claimed_at from reels where id = ${id}`;
   if (!rows.length) return { http: 404, body: { ok: false } };
   if (String(rows[0].status) === "published") return { http: 200, body: { ok: true, status: "published", mode } };
+  // Claim-Epoche: Hat ein neuer Claim die Zeile nach Ablauf der alten Lease
+  // uebernommen (claimed_at gewechselt), ist die Meldung des alten Workers
+  // veraltet und wird abgelehnt. Ist die Epoche unveraendert, nimmt das Portal
+  // die Meldung auch nach Lease-Ablauf an – ein langer Render stirbt nicht mehr
+  // an der Lease, solange niemand den Job neu beansprucht hat.
+  if (parsed.claimedAt && claimIsStale(ms(rows[0].claimed_at), parsed.claimedAt)) {
+    return { http: 409, body: { ok: false, code: "stale_claim" } };
+  }
   const applied = applyReelResult({ status: String(rows[0].status) }, parsed, mode);
   if (!applied.ok) return { http: 409, body: { ok: false } };
-  await sql`update reels set
+  const epoch = parsed.claimedAt ? new Date(parsed.claimedAt) : null;
+  const updated = await sql`update reels set
     status = ${applied.status},
     video_url = ${applied.videoUrl},
     cover_url = ${applied.coverUrl},
@@ -237,7 +247,12 @@ export async function recordReelResult(id: string, body: unknown, env: NodeJS.Pr
     error = ${applied.error},
     published_at = case when ${applied.status} = 'published' then coalesce(published_at, now()) else published_at end,
     updated_at = now()
-    where id = ${id} and status <> 'published'`;
+    where id = ${id} and status <> 'published'
+      and (${epoch}::timestamptz is null or date_trunc('millisecond', claimed_at) = ${epoch}::timestamptz)
+    returning id`;
+  if (parsed.claimedAt && !updated.length) {
+    return { http: 409, body: { ok: false, code: "stale_claim" } };
+  }
   if (applied.videoUrl && rows[0].blog_post_id) {
     await sql`update social_posts set media_url = ${applied.videoUrl}, updated_at = now()
       where blog_post_id = ${rows[0].blog_post_id}
