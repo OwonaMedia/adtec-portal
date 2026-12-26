@@ -333,17 +333,34 @@ OCR_VARIANTS = (
 )
 
 
-def _run_ocr(img: Path, lang: str, runner=subprocess.run) -> Optional[str]:
+# Per-reading OCR budgets. One tesseract reading of a plate crop takes seconds on an
+# idle box, but under the server's night load the same reading needs longer than the
+# old 60 s timeout: in the NHY catch-up night 2026-12-25/26 every variant step of
+# every job took ~62 s (crop-file timestamps), i.e. nearly every reading died as
+# "no_reading". The two surviving jobs passed ONLY on the last variant (the first
+# three timed out, label_proof in their result.json), and five jobs failed
+# LABEL_GUARD although the notice was visibly burned in, large and high-contrast
+# (frames of c1f7f345/6a26e5e0 sight-checked). So the first pass gets a budget that
+# lets a reading finish under load, a frame stops early once its threshold is met
+# (less OCR load in the normal case), and a frame whose readings ALL timed out -
+# the measurement never happened - is measured once more with the long budget
+# before it may score 0. Threshold, word list and the fail-closed rule are
+# unchanged: a notice that is not in the picture READS fine and scores 0 hits.
+OCR_TIMEOUT_S = 240
+OCR_RETRY_TIMEOUT_S = 900
+
+
+def _run_ocr(img: Path, lang: str, runner=subprocess.run, timeout: int = OCR_TIMEOUT_S) -> Optional[str]:
     """One tesseract reading; None when the reading itself fails (timeout/crash).
 
-    A timed-out reading must not crash the guard (seen 2026-12-19 under load: the 60 s
+    A timed-out reading must not crash the guard (seen 2026-12-19 under load: the
     subprocess timeout raised TimeoutExpired out of verify_label): it counts as no
-    reading for that variant, the remaining variants still run, and if every variant
-    fails the frame scores 0 hits - the guard stays fail-closed.
+    reading for that variant. Whether the frame then fails is decided by the
+    retry rule in _ocr_frame, not here.
     """
     try:
         r = runner(["tesseract", str(img), "-", "-l", lang, "--psm", "6"],
-                   capture_output=True, text=True, timeout=60)
+                   capture_output=True, text=True, timeout=timeout)
     except Exception:
         return None
     return r.stdout or ""
@@ -351,6 +368,50 @@ def _run_ocr(img: Path, lang: str, runner=subprocess.run) -> Optional[str]:
 
 def _best_hits(words: Sequence[str], texts: Sequence[Optional[str]]) -> int:
     return max((_count_hits(words, t) for t in texts if t is not None), default=0)
+
+
+def _all_no_reading(texts: Sequence[Optional[str]]) -> bool:
+    """True when not one reading of a frame produced a result (all timed out)."""
+    return bool(texts) and all(t is None for t in texts)
+
+
+def _make_crop(fr: Path, vfilter: str, crop: Path) -> None:
+    pcrop = f"crop={LABEL_PLATE[2]}:{LABEL_PLATE[3]}:{LABEL_PLATE[0]}:{LABEL_PLATE[1]}"
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", vfilter.format(plate=pcrop), str(crop)],
+                   check=True, capture_output=True, timeout=60)
+
+
+def _ocr_frame(fr: Path, name: str, words: Sequence[str], lang: str, workdir: Path,
+               runner=subprocess.run, cropper=_make_crop) -> Dict:
+    """OCR one label frame over all measurement variants.
+
+    Returns the frame record for the label proof: best hit count over the
+    variants, per-variant detail and the number of measurement passes.
+    A pass stops early once the frame threshold is met. If every reading of a
+    pass timed out (no_reading everywhere), the pass is repeated once with
+    OCR_RETRY_TIMEOUT_S - "no measurement" must not be scored as "notice
+    absent". A frame that still yields no reading after the retry scores 0
+    and fails the guard (fail-closed, unchanged).
+    """
+    need = max(1, len(words) // 2)
+    texts: List[Optional[str]] = []
+    detail: Dict[str, object] = {}
+    attempts = 0
+    for timeout in (OCR_TIMEOUT_S, OCR_RETRY_TIMEOUT_S):
+        attempts += 1
+        texts, detail = [], {}
+        for vname, vfilter in OCR_VARIANTS:
+            crop = workdir / f"label_{name}_{vname}.png"
+            cropper(fr, vfilter, crop)
+            txt = _run_ocr(crop, lang, runner=runner, timeout=timeout)
+            texts.append(txt)
+            detail[vname] = _count_hits(words, txt) if txt is not None else "no_reading"
+            if _best_hits(words, texts) >= need:
+                break
+        if not _all_no_reading(texts):
+            break
+    return {"words_found": _best_hits(words, texts), "words_expected": len(words),
+            "variants": detail, "attempts": attempts}
 
 
 def verify_label(video: Path, label: str, workdir: Path) -> Dict:
@@ -363,20 +424,11 @@ def verify_label(video: Path, label: str, workdir: Path) -> Dict:
     for name, t in (("start", 1.0), ("end", dur - 1.5)):
         fr = extract_frame(video, t, workdir / f"label_{name}.png")
         if shutil.which("tesseract"):
-            texts: List[Optional[str]] = []
-            detail: Dict[str, object] = {}
-            for vname, vfilter in OCR_VARIANTS:
-                crop = workdir / f"label_{name}_{vname}.png"
-                subprocess.run(["ffmpeg", "-nostdin", "-y", "-i", str(fr), "-vf", vfilter.format(plate=pcrop), str(crop)],
-                               check=True, capture_output=True, timeout=60)
-                txt = _run_ocr(crop, lang)
-                texts.append(txt)
-                detail[vname] = _count_hits(words, txt) if txt is not None else "no_reading"
-            hit = _best_hits(words, texts)
-            res["frames"][name] = {"words_found": hit, "words_expected": len(words), "variants": detail}
+            frame = _ocr_frame(fr, name, words, lang, workdir)
+            res["frames"][name] = frame
             res["lang"] = lang
             res["method"] = "ocr"
-            if hit < max(1, len(words) // 2):
+            if frame["words_found"] < max(1, len(words) // 2):
                 return res
         else:
             res["method"] = "pixel"
