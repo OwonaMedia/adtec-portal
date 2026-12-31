@@ -1,4 +1,3 @@
-import { pinterestParts } from "./caption-gate";
 import { flagOn, isPlatform, PLATFORM_ENV, socialEnabled, socialTestMode, type Platform } from "./social-env";
 
 export type PublishInput = {
@@ -11,6 +10,7 @@ export type PublishResult =
   | { status: "not_configured"; platform: string }
   | { status: "disabled"; platform: string }
   | { status: "test_mode"; platform: string }
+  | { status: "blocked"; platform: string; error: string }
   | { status: "published"; platform: string; externalId: string }
   | { status: "failed"; platform: string; error: string };
 
@@ -77,6 +77,31 @@ function httpsUrl(value: string | null | undefined): string | null {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Einzelbild-Sperre (Firmin 29.12.2026, Go 31.12.2026): Keine Posts mehr, die
+// nur aus einem Bild bestehen – auf keiner Seite, in keinem System. Nur noch
+// Reels posten. Bild-Pfade in diesem Modul: Facebook mit mediaUrl
+// (/{page}/photos), Instagram (sendet immer image_url) und Pinterest
+// (sendet immer einen image_url-Pin). Diese Publishes werden fail-closed
+// blockiert und als status "blocked" mit Stopp-Grund gemeldet – kein
+// stiller Ausfall, kein Post. Video-Pfade (YouTube, TikTok), der
+// Facebook-Textpost ohne Medium und LinkedIn (nur Text) sind keine
+// Bild-Posts und bleiben unveraendert.
+export const SINGLE_IMAGE_BLOCK_CODE = "single_image_post_blocked";
+
+export class SingleImagePostBlocked extends Error {
+  code = SINGLE_IMAGE_BLOCK_CODE;
+  constructor(platform: string) {
+    super(`Einzelbild-Post gesperrt (${platform}): Es werden nur Reels gepostet.`);
+  }
+}
+
+export function isSingleImagePost(platform: string, input: PublishInput): boolean {
+  if (platform === "instagram" || platform === "pinterest") return true;
+  if (platform === "facebook") return Boolean(httpsUrl(input.mediaUrl));
+  return false;
+}
+
 async function readError(res: Response, env: NodeJS.ProcessEnv): Promise<string> {
   const text = await res.text();
   return scrubPublic(text || `http ${res.status}`, env);
@@ -102,16 +127,22 @@ async function graph(env: NodeJS.ProcessEnv, path: string, params: Record<string
 async function publishFacebook(input: PublishInput, env: NodeJS.ProcessEnv, fetchImpl: FetchLike): Promise<string> {
   const pageId = present(env, "FACEBOOK_PAGE_ID");
   const media = httpsUrl(input.mediaUrl);
-  if (media) return graph(env, `${pageId}/photos`, { caption: input.caption, url: media }, fetchImpl, "FACEBOOK_PAGE_ACCESS_TOKEN");
+  // Einzelbild-Sperre: Mit Medium waere das ein Foto-Post (/{page}/photos),
+  // der nur aus einem Bild besteht – gesperrt. Der Textpost ohne Medium
+  // (/{page}/feed) ist kein Bild-Post und bleibt erlaubt.
+  if (media) throw new SingleImagePostBlocked("facebook");
   return graph(env, `${pageId}/feed`, { message: input.caption }, fetchImpl, "FACEBOOK_PAGE_ACCESS_TOKEN");
 }
 
 async function publishInstagram(input: PublishInput, env: NodeJS.ProcessEnv, fetchImpl: FetchLike): Promise<string> {
-  const media = httpsUrl(input.mediaUrl);
-  if (!media) throw new Error("instagram requires an https media url");
-  const account = present(env, "INSTAGRAM_BUSINESS_ACCOUNT_ID");
-  const creation = await graph(env, `${account}/media`, { image_url: media, caption: input.caption }, fetchImpl, "INSTAGRAM_ACCESS_TOKEN");
-  return graph(env, `${account}/media_publish`, { creation_id: creation }, fetchImpl, "INSTAGRAM_ACCESS_TOKEN");
+  // Einzelbild-Sperre: Dieser Adapter sendet immer ein einzelnes Bild
+  // (image_url-Container) – gesperrt, es werden nur Reels gepostet.
+  // Reels der Mandanten laufen ueber das tenant-reels-System (Video).
+  // Fail-closed fuer jeden Aufrufer; der fruehere Bild-Upload laeuft
+  // nicht mehr. input/env/fetchImpl bleiben Teil der Signatur, damit
+  // livePublish und die Aufrufer unveraendert sind.
+  void input; void env; void fetchImpl;
+  throw new SingleImagePostBlocked("instagram");
 }
 
 async function publishLinkedIn(input: PublishInput, env: NodeJS.ProcessEnv, fetchImpl: FetchLike): Promise<string> {
@@ -220,54 +251,14 @@ async function publishTikTok(input: PublishInput, env: NodeJS.ProcessEnv, fetchI
   return data.data.publish_id;
 }
 
-async function pinterestBearer(env: NodeJS.ProcessEnv, fetchImpl: FetchLike): Promise<string> {
-  const access = present(env, "PINTEREST_ACCESS_TOKEN");
-  const appId = present(env, "PINTEREST_APP_ID");
-  const appSecret = present(env, "PINTEREST_APP_SECRET");
-  if (!appId || !appSecret) return access;
-  const basic = Buffer.from(`${appId}:${appSecret}`).toString("base64");
-  const response = await fetchImpl("https://api.pinterest.com/v5/oauth/token", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${basic}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: access }),
-  });
-  if (!response.ok) throw new Error(await readError(response, env));
-  const data = JSON.parse(await response.text()) as { access_token?: string };
-  if (!data.access_token) throw new Error("pinterest token response missing access token");
-  return data.access_token;
-}
-
 async function publishPinterest(input: PublishInput, env: NodeJS.ProcessEnv, fetchImpl: FetchLike): Promise<string> {
-  const parts = pinterestParts(input.caption);
-  if (!parts.title || parts.title.length > 100 || parts.description.length > 500) {
-    throw new Error("pinterest title or description rejected");
-  }
-  const media = httpsUrl(input.mediaUrl);
-  if (!media) throw new Error("pinterest requires an https media url");
-  const link = httpsUrl(input.link);
-  const bearer = await pinterestBearer(env, fetchImpl);
-  const body: Record<string, unknown> = {
-    board_id: present(env, "PINTEREST_BOARD_ID"),
-    title: parts.title,
-    description: parts.description,
-    media_source: { source_type: "image_url", url: media },
-  };
-  if (link) body.link = link;
-  const response = await fetchImpl("https://api.pinterest.com/v5/pins", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${bearer}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error(await readError(response, env));
-  const data = JSON.parse(await response.text()) as { id?: string };
-  if (!data.id) throw new Error("pinterest response missing id");
-  return data.id;
+  // Einzelbild-Sperre: Dieser Adapter sendet immer einen einzelnen
+  // Bild-Pin (media_source image_url) – gesperrt, es werden nur Reels
+  // gepostet. Fail-closed fuer jeden Aufrufer; der fruehere Pin-Upload
+  // laeuft nicht mehr. input/env/fetchImpl bleiben Teil der Signatur,
+  // damit livePublish und die Aufrufer unveraendert sind.
+  void input; void env; void fetchImpl;
+  throw new SingleImagePostBlocked("pinterest");
 }
 
 async function livePublish(platform: Platform, input: PublishInput, env: NodeJS.ProcessEnv, fetchImpl: FetchLike): Promise<string> {
@@ -297,6 +288,15 @@ export async function publishPost(
     const externalId = await livePublish(platform as Platform, input, env, fetchImpl);
     return { status: "published", platform, externalId: externalId.slice(0, 200) };
   } catch (error) {
+    if (error instanceof SingleImagePostBlocked) {
+      // Einzelbild-Sperre: ehrlicher Stopp-Grund statt Fehlschlag –
+      // der Post wird als 'blocked' protokolliert, nicht als 'failed'.
+      return {
+        status: "blocked",
+        platform,
+        error: `${SINGLE_IMAGE_BLOCK_CODE}: ${scrubPublic(error.message, env)}`,
+      };
+    }
     const message = error instanceof Error ? error.message : "publish failed";
     return { status: "failed", platform, error: scrubPublic(message, env) };
   }
