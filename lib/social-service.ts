@@ -280,7 +280,7 @@ export async function runSocialJob(env: NodeJS.ProcessEnv = process.env): Promis
     left join blog_posts b on b.id = s.blog_post_id
     where s.status = 'gated' and (s.scheduled_at is null or s.scheduled_at <= now())
     order by s.scheduled_at asc nulls first limit 8`;
-  const counts = { published: 0, failed: 0, testMode: 0, notConfigured: 0, disabled: 0 };
+  const counts = { published: 0, failed: 0, blocked: 0, testMode: 0, notConfigured: 0, disabled: 0 };
   for (const post of due) {
     const destination = cfg.linkPolicy === "none" || !post.blog_slug
       ? null
@@ -298,6 +298,14 @@ export async function runSocialJob(env: NodeJS.ProcessEnv = process.env): Promis
       await sql`update social_posts set status = 'failed', error = ${result.error}, updated_at = now()
         where id = ${post.id} and status = 'gated'`;
       counts.failed += 1;
+    } else if (result.status === "blocked") {
+      // Einzelbild-Sperre (Firmin 29.12.2026): Der Post bestünde nur aus
+      // einem Bild (FB-Foto, IG-Bild, Pinterest-Pin) – blockiert statt
+      // gepostet, mit sichtbarem Stopp-Grund in der Zeile. Kein Retry:
+      // 'blocked' ist ein Endzustand wie 'rejected'.
+      await sql`update social_posts set status = 'blocked', error = ${result.error}, updated_at = now()
+        where id = ${post.id} and status = 'gated'`;
+      counts.blocked += 1;
     } else if (result.status === "test_mode") counts.testMode += 1;
     else if (result.status === "not_configured") counts.notConfigured += 1;
     else counts.disabled += 1;
