@@ -10,9 +10,10 @@ const PUBLIC = [/^\/login\/?$/, /^\/invite\/[^/]+\/?$/, /^\/reset\/[^/]+\/?$/];
 // next.config.mjs (publicSite, script-src 'self') blockiert sie, die Seite
 // bleibt beim Lade-Skeleton stehen (hell = weiss, dunkel = schwarz).
 // Darum bekommt /blog eine Nonce-CSP aus der Middleware (Next.js-Doku,
-// "Content Security Policy"): eine frische Nonce pro Request, als x-nonce
-// auf dem Request (Next.js schreibt sie in die Skripte, die es rendert)
-// und als script-src-Nonce auf der Response. KEIN 'unsafe-inline'.
+// "Content Security Policy"): eine frische Nonce pro Request; die CSP
+// steht auf dem Request (nur dann stempelt Next.js die Nonce in die
+// Skripte, die es rendert) UND als script-src-Nonce auf der Response.
+// KEIN 'unsafe-inline'.
 // Zwei CSP-Header werden vom Browser beide durchgesetzt (Schnittmenge) –
 // darum steht in next.config.mjs fuer /blog kein statischer CSP-Header mehr.
 function buildBlogCsp(nonce: string): string {
@@ -57,9 +58,18 @@ export function middleware(req: NextRequest) {
       return NextResponse.next({ request: { headers: requestHeaders } });
     }
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+    const csp = buildBlogCsp(nonce);
     requestHeaders.set("x-nonce", nonce);
+    // Die CSP muss AUCH auf den Request-Headern stehen: Nur dann liest
+    // Next.js die Nonce beim Rendern und stempelt sie in alle Skripte
+    // (Next.js-Doku, "Content Security Policy"). Stand sie nur auf der
+    // Response (Bug bis 01.01.2027), trug kein einziges gerendertes
+    // Skript die Nonce (0/53 auf /blog, 0/32 auf Artikelseiten) und
+    // 'strict-dynamic' blockierte alle – Blog-Liste und Artikel blieben
+    // endlos beim Lade-Skeleton stehen.
+    requestHeaders.set("Content-Security-Policy", csp);
     const response = NextResponse.next({ request: { headers: requestHeaders } });
-    response.headers.set("Content-Security-Policy", buildBlogCsp(nonce));
+    response.headers.set("Content-Security-Policy", csp);
     return response;
   }
   if (PUBLIC.some((r) => r.test(pathname))) return NextResponse.next();

@@ -1,5 +1,12 @@
 # Agenten-Änderungen
 
+## 2027-01-01 – Blog-CSP: CSP jetzt auch auf den Request-Headern (Nonce-Stempeln)
+
+- Was: `middleware.ts`: Die Blog-CSP wird zusätzlich auf die Request-Header gesetzt (`requestHeaders.set("Content-Security-Policy", csp)`); die Response-CSP bleibt unverändert. Neuer Test `tests/blog-csp-nonce.test.mjs` (Nonce-Kette Request = Response, Prefetch ohne CSP, Quelltext-Wache).
+- Warum: Stand die CSP nur auf der Response, stempelte Next.js die Nonce in kein einziges gerendertes Skript (live geprüft: 0/53 auf /blog, 0/32 auf Artikelseiten). `'strict-dynamic'` blockierte dadurch alle Skripte – Blog-Liste und Artikel blieben endlos beim Lade-Skeleton stehen (Firmins Meldung 31.12., Browser-Beweis 01.01.). Das dokumentierte Next.js-Muster verlangt die CSP auf dem Request.
+- Wo: nur `middleware.ts` + Test + dieser Eintrag (Klasse shared). Keine CSP-Abschwächung: kein `'unsafe-inline'`, `'strict-dynamic'` bleibt.
+- Freigabe: Firmin, 01.01.2027 („Go: CSP-Nonce-Fix als PR bauen + ausrollen (Demo → NHY)").
+
 ## 2026-12-25 – NHY-Branding-Manifest auf enabled=true (Ersatz für PR #68)
 
 - Was: `tenants/nhy/branding.json`: `enabled` auf `true` (Stand Server seit 15.12., `TR_BRANDING_ENABLED=1` in `/etc/tenant-reels/nhy.env`).
